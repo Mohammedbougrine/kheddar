@@ -10,12 +10,12 @@ Objectif : une base qui tourne de bout en bout, sur laquelle un commerçant et u
 - Mobile Expo (écran d'accueil).
 
 ## À faire dans le lot 1
-1. Persistance Prisma (remplace le stockage mémoire), migrations, données de démo.
-2. Authentification : OTP SMS pour clients/livreurs/commerçants, JWT, rôles ; back-office avec 2FA.
-3. Dossiers commerçant et livreur : formulaire web/mobile, upload des pièces sur S3, file d'attente back-office, décisions motivées, journal d'audit.
+1. ✅ Persistance Prisma, migration initiale, données de démo.
+2. ✅ Authentification OTP SMS + JWT + rôles. Reste : 2FA du back-office, fournisseur SMS réel.
+3. ✅ API des dossiers (cycle, audit, activation). Reste : formulaire web/mobile, upload des pièces sur S3, file d'attente back-office, décisions motivées, journal d'audit.
 4. Activation : dossier APPROVED => Merchant/Courier actif ; un commerçant peut inviter ses propres livreurs (flotte MERCHANT).
 5. Socle i18n (fr/ar) commun web + mobile, mise en page responsive.
-6. CI : lint, typecheck, tests sur chaque pull request.
+6. ✅ CI : build + tests (avec PostGIS) sur chaque pull request. Reste : lint.
 
 ## Lots suivants (aperçu)
 - Lot 2 : catalogue, boutiques, recherche par zone, panier mono-commerçant, commande.

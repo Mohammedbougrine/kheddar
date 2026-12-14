@@ -1,29 +1,44 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { PartnerApplicationStatus } from '@kheddar/shared';
-import { Application, PartnersService } from './partners.service';
+import { CurrentUser, Roles } from '../../common/auth/decorators';
+import type { AuthUser } from '../../common/auth/auth.types';
+import { CreateApplicationDto, TransitionDto, UpdateApplicationDto } from './partners.dto';
+import { PartnersService } from './partners.service';
 
 @Controller('partner-applications')
 export class PartnersController {
   constructor(private readonly svc: PartnersService) {}
 
   @Post()
-  create(@Body() body: { kind: Application['kind']; payload: Record<string, unknown> }) {
-    return this.svc.create(body.kind, body.payload ?? {}, 'anonymous');
+  create(@CurrentUser() user: AuthUser, @Body() body: CreateApplicationDto) {
+    return this.svc.create(user, body.kind, body.payload);
   }
 
+  @Get('mine')
+  mine(@CurrentUser() user: AuthUser) {
+    return this.svc.mine(user);
+  }
+
+  /** Back-office : file d'attente des dossiers. */
+  @Roles('ADMIN')
   @Get()
   list(@Query('status') status?: PartnerApplicationStatus) {
     return this.svc.list(status);
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
-    return this.svc.get(id);
+  get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.get(user, id);
   }
 
-  /** Back-office : soumettre, prendre en revue, approuver, demander correction, refuser, suspendre. */
+  @Patch(':id')
+  update(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateApplicationDto) {
+    return this.svc.update(user, id, body.payload);
+  }
+
+  /** Demandeur : soumettre / fermer. Back-office : revue, approbation, correction, refus, suspension. */
   @Post(':id/transition')
-  transition(@Param('id') id: string, @Body() body: { to: PartnerApplicationStatus; note?: string }) {
-    return this.svc.transition(id, body.to, 'admin', body.note);
+  transition(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: TransitionDto) {
+    return this.svc.transition(user, id, body.to, body.note);
   }
 }
