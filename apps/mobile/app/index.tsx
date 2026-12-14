@@ -1,12 +1,27 @@
-import { Text, View } from 'react-native';
-import { ZONES } from '@kheddar/shared';
+import { useRouter } from 'expo-router';
+import { ScrollView, View } from 'react-native';
+import { useI18n } from '../lib/i18n';
+import { token } from '../lib/api';
+import { Button, T } from '../components/ui';
 
-/** Application mobile unique : client et livreur (selon le rôle après connexion OTP). */
+/** Accueil : client (catalogue au lot 2), livreur, commerçant. */
 export default function Home() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const go = async (kind: 'MERCHANT' | 'COURIER') => {
+    const target = { pathname: '/partner' as const, params: { kind } };
+    if (await token.get()) router.push(target);
+    else router.push({ pathname: '/login', params: { next: kind } });
+  };
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <Text style={{ fontSize: 28, fontWeight: '700' }}>KHEddAR</Text>
-      <Text style={{ marginTop: 8 }}>{ZONES.join(' · ')}</Text>
-    </View>
+    <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
+      <T style={{ fontSize: 30, fontWeight: '700' }}>KHEddAR</T>
+      <T style={{ fontSize: 18 }}>{t.tagline}</T>
+      <T muted>{t.zones}</T>
+      <View style={{ gap: 12, marginTop: 16 }}>
+        <Button title={t.newCourier} onPress={() => go('COURIER')} />
+        <Button title={t.newMerchant} variant="secondary" onPress={() => go('MERCHANT')} />
+      </View>
+    </ScrollView>
   );
 }

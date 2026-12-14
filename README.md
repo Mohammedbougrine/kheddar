@@ -27,7 +27,7 @@ pnpm db:migrate
 pnpm --filter @kheddar/db seed   # admin (SEED_ADMIN_PHONE) + catégories
 pnpm --filter @kheddar/api dev    # http://localhost:3001/v1/health, /docs
 pnpm --filter @kheddar/web dev    # http://localhost:3000/fr ou /ar
-pnpm --filter @kheddar/mobile dev
+pnpm --filter @kheddar/mobile dev   # QR code à scanner avec Expo Go ; EXPO_PUBLIC_API_URL=http://IP-DU-PC:3001
 ```
 
 ## Authentification

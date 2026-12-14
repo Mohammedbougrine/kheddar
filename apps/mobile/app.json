@@ -5,9 +5,10 @@
     "scheme": "kheddar",
     "version": "0.1.0",
     "orientation": "portrait",
-    "plugins": ["expo-router"],
-    "extra": { "supportsRTL": true },
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-router", "expo-secure-store", "expo-localization"],
+    "extra": { "supportsRTL": true, "apiUrl": "http://10.0.2.2:3001" },
     "android": { "package": "ma.kheddar.app" },
-    "ios": { "bundleIdentifier": "ma.kheddar.app" }
+    "ios": { "bundleIdentifier": "ma.kheddar.app", "supportsTablet": true }
   }
 }
