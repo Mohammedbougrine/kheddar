@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { api, token } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import { Button, ErrorText, Field } from '../components/ui';
+import { Button, ErrorText, Field, T } from '../components/ui';
 
 export default function Login() {
   const { t } = useI18n();
@@ -12,6 +12,7 @@ export default function Login() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [devCode, setDevCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,10 +28,11 @@ export default function Login() {
         {!sent ? (
           <>
             <Field label={t.phone} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="06 12 34 56 78" value={phone} onChangeText={setPhone} />
-            <Button title={t.sendCode} busy={busy} disabled={phone.length < 9} onPress={() => run(async () => { await api('/auth/otp/request', { body: { phone } }); setSent(true); })} />
+            <Button title={t.sendCode} busy={busy} disabled={phone.length < 9} onPress={() => run(async () => { const r = await api<{ devCode?: string }>('/auth/otp/request', { body: { phone } }); if (r.devCode) { setDevCode(r.devCode); setCode(r.devCode); } setSent(true); })} />
           </>
         ) : (
           <>
+            {devCode ? <T style={{ backgroundColor: '#fffbeb', padding: 12, borderRadius: 10, fontSize: 14 }}>Version de test : code {devCode} (pas de SMS envoyé)</T> : null}
             <Field label={t.code} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} />
             <Button title={t.verify} busy={busy} disabled={code.length !== 6} onPress={() => run(async () => {
               const r = await api<{ accessToken: string }>('/auth/otp/verify', { body: { phone, code } });

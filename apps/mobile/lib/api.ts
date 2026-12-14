@@ -3,7 +3,8 @@ import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 /** Adresse de l'API : EXPO_PUBLIC_API_URL, sinon app.json (10.0.2.2 = machine hôte depuis l'émulateur Android). */
-const BASE = process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra?.apiUrl as string) ?? 'http://localhost:3001';
+const RAW = process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra?.apiUrl as string) ?? 'http://localhost:3001';
+const BASE = RAW.includes('://') ? RAW : `https://${RAW}`;
 const KEY = 'kheddar.token';
 
 export class ApiError extends Error {

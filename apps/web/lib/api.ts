@@ -1,6 +1,8 @@
 'use client';
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const RAW = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+/** Accepte une adresse complète ou un simple nom d'hôte (fourni ainsi par Render). */
+const BASE = RAW.includes('://') ? RAW : `https://${RAW}`;
 const KEY = 'kheddar.token';
 
 export class ApiError extends Error {

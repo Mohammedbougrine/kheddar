@@ -11,7 +11,7 @@ function smsProvider() {
   const kind = process.env.SMS_PROVIDER ?? 'console';
   if (kind === 'orange') return new OrangeSmsProvider(orangeConfigFromEnv());
   if (kind === 'console') {
-    if (process.env.NODE_ENV === 'production') throw new Error('SMS_PROVIDER=console interdit en production');
+    if (process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production') throw new Error('SMS_PROVIDER=console interdit en production');
     return new ConsoleSmsProvider();
   }
   throw new Error(`SMS_PROVIDER inconnu : ${kind}`);

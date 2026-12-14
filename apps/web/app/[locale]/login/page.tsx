@@ -14,6 +14,7 @@ function LoginForm({ locale }: { locale: string }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [devCode, setDevCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +27,7 @@ function LoginForm({ locale }: { locale: string }) {
   return (
     <Card className="max-w-sm">
       {!sent ? (
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api('/auth/otp/request', { body: { phone } }); setSent(true); }); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api<{ devCode?: string }>('/auth/otp/request', { body: { phone } }); if (r.devCode) { setDevCode(r.devCode); setCode(r.devCode); } setSent(true); }); }}>
           <Field label={t.phone} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="06 12 34 56 78" value={phone} onChange={(e) => setPhone(e.target.value)} required />
           <Button disabled={busy} className="w-full">{t.sendCode}</Button>
         </form>
@@ -36,6 +37,7 @@ function LoginForm({ locale }: { locale: string }) {
           token.set(r.accessToken);
           router.replace(next?.startsWith('/') && !next.startsWith('//') ? next : `/${locale}/partner`);
         }); }}>
+          {devCode && <p className="rounded-lg bg-amber-50 p-3 text-sm">Version de test : code {devCode} (pas de SMS envoyé)</p>}
           <Field label={t.code} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
           <Button disabled={busy || code.length !== 6} className="w-full">{t.verify}</Button>
         </form>

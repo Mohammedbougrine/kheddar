@@ -11,7 +11,7 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'change-me') {
-    if (process.env.NODE_ENV === 'production') throw new Error('JWT_SECRET manquant');
+    if (process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production') throw new Error('JWT_SECRET manquant');
   }
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('v1');
@@ -22,6 +22,6 @@ async function bootstrap() {
     new DocumentBuilder().setTitle('KHEddAR API').setVersion('0.2.0').addBearerAuth().build(),
   );
   SwaggerModule.setup('docs', app, doc);
-  await app.listen(Number(process.env.API_PORT ?? 3001));
+  await app.listen(Number(process.env.PORT ?? process.env.API_PORT ?? 3001));
 }
 bootstrap();
