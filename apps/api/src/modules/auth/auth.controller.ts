@@ -1,19 +1,37 @@
-import { Body, Controller, Post, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { CurrentUser, Public } from '../../common/auth/decorators';
+import type { AuthUser } from '../../common/auth/auth.types';
+import { OtpRequestDto, OtpVerifyDto } from './auth.dto';
+import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 
-@Controller('auth/otp')
+@Controller('auth')
 export class AuthController {
-  constructor(private readonly otp: OtpService) {}
+  constructor(private readonly otp: OtpService, private readonly auth: AuthService) {}
 
-  @Post('request')
-  request(@Body() body: { phone: string }) {
+  @Public()
+  @Post('otp/request')
+  @HttpCode(200)
+  request(@Body() body: OtpRequestDto) {
     return this.otp.request(body.phone);
   }
 
-  @Post('verify')
-  verify(@Body() body: { phone: string; code: string }) {
-    if (!this.otp.verify(body.phone, body.code)) throw new UnauthorizedException('Code invalide ou expiré');
-    // TODO lot 1 : créer/charger l'utilisateur et émettre un JWT.
-    return { ok: true };
+  @Public()
+  @Post('otp/verify')
+  @HttpCode(200)
+  verify(@Body() body: OtpVerifyDto) {
+    return this.auth.login(body.phone, body.code);
+  }
+
+  /** Nouveau jeton avec les rôles à jour (par ex. après approbation d'un dossier). */
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@CurrentUser() user: AuthUser) {
+    return this.auth.refresh(user.sub);
+  }
+
+  @Get('me')
+  me(@CurrentUser() user: AuthUser) {
+    return this.auth.me(user.sub);
   }
 }

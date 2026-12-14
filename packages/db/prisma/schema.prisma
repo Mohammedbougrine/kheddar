@@ -99,6 +99,9 @@ model PartnerApplication {
   applicant    User                     @relation(fields: [applicantId], references: [id])
   payload      Json
   reviewerNote String?
+  /// Rempli à l'approbation : commerçant ou livreur créé.
+  merchantId   String?
+  courierId    String?
   submittedAt  DateTime?
   decidedAt    DateTime?
   createdAt    DateTime                 @default(now())
@@ -106,6 +109,8 @@ model PartnerApplication {
 
   documents ApplicationDocument[]
   events    ApplicationEvent[]
+
+  @@index([status, createdAt])
 }
 
 model ApplicationDocument {
