@@ -36,9 +36,14 @@ pnpm --filter @kheddar/mobile dev
 - En dev, le code OTP s'affiche dans les logs de l'API (`SMS_PROVIDER=console`).
 - `POST /v1/auth/refresh` : nouveau jeton avec les rôles à jour (après approbation d'un dossier).
 
+## Back-office : double authentification
+
+Toute action admin exige le rôle ADMIN **et** un jeton validé par TOTP (Google Authenticator, Authy…) :
+`POST /v1/auth/totp/setup` (secret + lien otpauth) → `POST /v1/auth/totp/enable {code}` la première fois, puis `POST /v1/auth/totp/verify {code}` à chaque connexion. Sinon l'API répond 403 `MFA_REQUIRED`. Le secret est chiffré en base (`APP_ENCRYPTION_KEY`) et un code ne peut servir qu'une fois.
+
 ## Dossiers commerçant / livreur
 
-`POST /v1/partner-applications` (DRAFT) → `PATCH` pour compléter → transition `SUBMITTED` → back-office (rôle ADMIN) : `UNDER_REVIEW`, `APPROVED`, `NEEDS_CORRECTION` (motif), `REJECTED` (motif), `SUSPENDED` (motif). L'approbation crée le commerçant (avec sa boutique) ou le livreur et ajoute le rôle. Chaque changement est journalisé.
+`POST /v1/partner-applications` (DRAFT) → `PATCH` pour compléter → transition `SUBMITTED` → back-office (rôle ADMIN) : `UNDER_REVIEW`, `APPROVED`, `NEEDS_CORRECTION` (motif), `REJECTED` (motif), `SUSPENDED` (motif). Pièces justificatives (PDF, JPEG, PNG, 10 Mo max) : `POST …/documents/upload-url` → envoi du fichier en PUT sur le lien signé → `POST …/documents` pour confirmer (l'API vérifie le fichier dans le stockage). Lecture par lien signé de 2 min (demandeur ou admin). Le bucket doit être privé avec chiffrement par défaut activé. L'approbation crée le commerçant (avec sa boutique) ou le livreur et ajoute le rôle. Chaque changement est journalisé.
 
 ## Tests
 

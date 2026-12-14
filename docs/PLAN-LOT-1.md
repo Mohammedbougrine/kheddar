@@ -11,8 +11,8 @@ Objectif : une base qui tourne de bout en bout, sur laquelle un commerçant et u
 
 ## À faire dans le lot 1
 1. ✅ Persistance Prisma, migration initiale, données de démo.
-2. ✅ Authentification OTP SMS + JWT + rôles. Reste : 2FA du back-office, fournisseur SMS réel.
-3. ✅ API des dossiers (cycle, audit, activation). Reste : formulaire web/mobile, upload des pièces sur S3, file d'attente back-office, décisions motivées, journal d'audit.
+2. ✅ Authentification OTP SMS + JWT + rôles, 2FA TOTP du back-office. Reste : fournisseur SMS réel.
+3. ✅ API des dossiers (cycle, audit, activation). ✅ Pièces sur S3 par liens signés. Reste : formulaire web/mobile, file d'attente back-office, décisions motivées, journal d'audit.
 4. Activation : dossier APPROVED => Merchant/Courier actif ; un commerçant peut inviter ses propres livreurs (flotte MERCHANT).
 5. Socle i18n (fr/ar) commun web + mobile, mise en page responsive.
 6. ✅ CI : build + tests (avec PostGIS) sur chaque pull request. Reste : lint.

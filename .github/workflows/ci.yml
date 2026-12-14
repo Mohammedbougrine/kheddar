@@ -21,6 +21,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://kheddar:kheddar@localhost:5432/kheddar?schema=public
       JWT_SECRET: ci-secret
+      APP_ENCRYPTION_KEY: ci-encryption-key
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

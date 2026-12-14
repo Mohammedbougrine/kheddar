@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { Prisma, Zone } from '@kheddar/db';
 import { PARTNER_TRANSITIONS, canTransition, type PartnerApplicationStatus } from '@kheddar/shared';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import type { AuthUser } from '../../common/auth/auth.types';
+import { isAdmin, type AuthUser } from '../../common/auth/auth.types';
 import { APPLICANT_TRANSITIONS, EDITABLE, NOTE_REQUIRED, missingFields, type Kind } from './partner-rules';
 
 type Tx = Prisma.TransactionClient;
@@ -43,7 +43,7 @@ export class PartnersService {
       where: { id },
       include: { events: { orderBy: { createdAt: 'asc' } }, documents: true },
     });
-    if (!app || (app.applicantId !== user.sub && !user.roles.includes('ADMIN'))) throw new NotFoundException();
+    if (!app || (app.applicantId !== user.sub && !isAdmin(user))) throw new NotFoundException();
     return app;
   }
 
@@ -56,14 +56,14 @@ export class PartnersService {
 
   async transition(user: AuthUser, id: string, to: PartnerApplicationStatus, note?: string) {
     const app = await this.get(user, id);
-    const isAdmin = user.roles.includes('ADMIN');
+    const admin = isAdmin(user);
     const isApplicant = app.applicantId === user.sub;
 
     if (!canTransition(PARTNER_TRANSITIONS, app.status, to)) {
       throw new BadRequestException(`Transition interdite : ${app.status} -> ${to}`);
     }
     const applicantMove = isApplicant && (APPLICANT_TRANSITIONS[app.status] ?? []).includes(to);
-    if (!applicantMove && !isAdmin) throw new ForbiddenException();
+    if (!applicantMove && !admin) throw new ForbiddenException();
     if (NOTE_REQUIRED.includes(to) && !note?.trim()) throw new BadRequestException('Un motif est obligatoire');
     if (to === 'SUBMITTED') {
       const missing = missingFields(app.kind, app.payload as Record<string, unknown>);
@@ -76,7 +76,7 @@ export class PartnersService {
         where: { id, status: app.status },
         data: {
           status: to,
-          reviewerNote: isAdmin && note ? note : undefined,
+          reviewerNote: admin && note ? note : undefined,
           submittedAt: to === 'SUBMITTED' ? new Date() : undefined,
           decidedAt: ['APPROVED', 'REJECTED'].includes(to) ? new Date() : undefined,
         },
