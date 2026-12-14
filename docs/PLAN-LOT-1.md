@@ -11,7 +11,7 @@ Objectif : une base qui tourne de bout en bout, sur laquelle un commerçant et u
 
 ## À faire dans le lot 1
 1. ✅ Persistance Prisma, migration initiale, données de démo.
-2. ✅ Authentification OTP SMS + JWT + rôles, 2FA TOTP du back-office. Reste : fournisseur SMS réel.
+2. ✅ Authentification OTP SMS + JWT + rôles, 2FA TOTP du back-office. ✅ Adaptateur SMS Orange. Reste : contrat et identifiants Orange Maroc.
 3. ✅ API des dossiers (cycle, audit, activation). ✅ Pièces sur S3 par liens signés. ✅ Écrans web (dossier, pièces, back-office avec 2FA). Reste : écrans mobile.
 4. Activation : dossier APPROVED => Merchant/Courier actif ; un commerçant peut inviter ses propres livreurs (flotte MERCHANT).
 5. Socle i18n (fr/ar) commun web + mobile, mise en page responsive.
