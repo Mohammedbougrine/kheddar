@@ -33,7 +33,8 @@ pnpm --filter @kheddar/mobile dev   # QR code à scanner avec Expo Go ; EXPO_PUB
 ## Authentification
 
 - `POST /v1/auth/otp/request {phone}` puis `POST /v1/auth/otp/verify {phone, code}` : renvoie un JWT. Le compte client est créé à la première connexion.
-- En dev, le code OTP s'affiche dans les logs de l'API (`SMS_PROVIDER=console`).
+- En dev, le code OTP s'affiche dans les logs de l'API (`SMS_PROVIDER=console`, interdit en production).
+- En staging/production : `SMS_PROVIDER=orange` avec `ORANGE_SMS_AUTH_HEADER`, `ORANGE_SMS_SENDER`, `ORANGE_SMS_SENDER_NAME` (et `ORANGE_SMS_BASE_URL` si Orange Maroc fournit une autre adresse). Format d'API : OneAPI Orange (jeton OAuth2 puis `/smsmessaging/v1/outbound/.../requests`).
 - `POST /v1/auth/refresh` : nouveau jeton avec les rôles à jour (après approbation d'un dossier).
 
 ## Back-office : double authentification
