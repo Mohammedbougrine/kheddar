@@ -1,0 +1,50 @@
+'use client';
+
+const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const KEY = 'kheddar.token';
+
+export class ApiError extends Error {
+  constructor(public status: number, public body: any) {
+    super(typeof body?.message === 'string' ? body.message : Array.isArray(body?.message) ? body.message.join(', ') : `HTTP ${status}`);
+  }
+}
+
+export const token = {
+  get: () => (typeof window === 'undefined' ? null : window.localStorage.getItem(KEY)),
+  set: (t: string) => window.localStorage.setItem(KEY, t),
+  clear: () => window.localStorage.removeItem(KEY),
+};
+
+/** Contenu du jeton (non vérifié côté client, pour l'affichage uniquement). */
+export function session(): { sub: string; phone: string; roles: string[]; mfa?: boolean } | null {
+  const t = token.get();
+  if (!t) return null;
+  try {
+    const json = atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(decodeURIComponent(escape(json)));
+  } catch {
+    return null;
+  }
+}
+
+export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const t = token.get();
+  const res = await fetch(`${BASE}/v1${path}`, {
+    method: init.method ?? (init.body ? 'POST' : 'GET'),
+    headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, body);
+  return body as T;
+}
+
+/** Envoi d'une pièce : lien signé, PUT direct vers le stockage, confirmation. */
+export async function uploadDocument(applicationId: string, type: string, file: File) {
+  const up = await api<{ storageKey: string; uploadUrl: string }>(`/partner-applications/${applicationId}/documents/upload-url`, {
+    body: { type, contentType: file.type, size: file.size },
+  });
+  const put = await fetch(up.uploadUrl, { method: 'PUT', headers: { 'content-type': file.type }, body: file });
+  if (!put.ok) throw new Error(`Envoi échoué (${put.status})`);
+  return api(`/partner-applications/${applicationId}/documents`, { body: { type, storageKey: up.storageKey } });
+}
