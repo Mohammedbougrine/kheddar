@@ -10,3 +10,8 @@ export class OtpVerifyDto extends OtpRequestDto {
   @Matches(/^\d{6}$/)
   code!: string;
 }
+
+export class TotpCodeDto {
+  @Matches(/^\d{6}$/)
+  code!: string;
+}

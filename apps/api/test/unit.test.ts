@@ -16,3 +16,23 @@ test('champs obligatoires des dossiers', () => {
   assert.deepEqual(missingFields('COURIER', { fullName: 'A', zone: 'CASABLANCA', vehicle: 'moto' }), ['zone']);
   assert.deepEqual(missingFields('MERCHANT', { legalName: ' ' }).sort(), ['contactName', 'displayNameFr', 'legalName', 'storeAddress', 'zone']);
 });
+
+import { base32Decode, base32Encode, hotp, verifyTotp } from '../src/common/crypto/totp';
+import { open, seal } from '../src/common/crypto/secret-box';
+
+test('TOTP conforme RFC 6238 (vecteur T=59s)', () => {
+  const secret = base32Encode(Buffer.from('12345678901234567890'));
+  assert.equal(base32Decode(secret).toString(), '12345678901234567890');
+  assert.equal(hotp(secret, 1), '287082');
+  assert.equal(verifyTotp(secret, '287082', 59_000), 1);
+  assert.equal(verifyTotp(secret, '000000', 59_000), null);
+});
+
+test('chiffrement des secrets', () => {
+  const s = seal('JBSWY3DPEHPK3PXP');
+  assert.notEqual(s, 'JBSWY3DPEHPK3PXP');
+  assert.equal(open(s), 'JBSWY3DPEHPK3PXP');
+  const parts = s.split('.');
+  parts[3] = Buffer.from('x').toString('base64');
+  assert.throws(() => open(parts.join('.')));
+});

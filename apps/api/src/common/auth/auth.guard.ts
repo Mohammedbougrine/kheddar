@@ -26,7 +26,13 @@ export class AuthGuard implements CanActivate {
     req.user = user;
 
     const required = this.reflector.getAllAndOverride<Role[]>(ROLES, targets);
-    if (required?.length && !required.some((r) => user.roles.includes(r))) throw new ForbiddenException();
+    if (required?.length) {
+      const ok = required.some((r) => user.roles.includes(r) && (r !== 'ADMIN' || user.mfa === true));
+      if (!ok) {
+        const needsMfa = required.includes('ADMIN') && user.roles.includes('ADMIN');
+        throw new ForbiddenException(needsMfa ? { code: 'MFA_REQUIRED', message: 'Validez votre code TOTP' } : undefined);
+      }
+    }
     return true;
   }
 }

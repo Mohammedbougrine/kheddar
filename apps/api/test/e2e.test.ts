@@ -10,6 +10,16 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { SMS_PROVIDER, type SmsProvider } from '../src/modules/auth/sms.provider';
 import { PrismaService } from '../src/common/prisma/prisma.service';
+import { StorageService, type ObjectInfo } from '../src/common/storage/storage.service';
+import { hotp, currentStep } from '../src/common/crypto/totp';
+
+/** Stockage simulé : les objets « envoyés » sont déclarés à la main. */
+class FakeStorage {
+  objects = new Map<string, ObjectInfo>();
+  async uploadUrl(key: string) { return `https://storage.test/${key}?signed`; }
+  async downloadUrl(key: string) { return `https://storage.test/${key}?read`; }
+  async head(key: string) { return this.objects.get(key) ?? null; }
+}
 
 const enabled = !!process.env.DATABASE_URL;
 
@@ -24,6 +34,7 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
   let app: INestApplication;
   let base: string;
   const sms = new CaptureSms();
+  const storage = new FakeStorage();
   const rnd = () => `+2126${String(randomInt(0, 1e8)).padStart(8, '0')}`;
 
   async function call(method: string, path: string, body?: unknown, token?: string) {
@@ -43,7 +54,8 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
   }
 
   before(async () => {
-    const mod = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(SMS_PROVIDER).useValue(sms).compile();
+    const mod = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(SMS_PROVIDER).useValue(sms)
+      .overrideProvider(StorageService).useValue(storage).compile();
     app = mod.createNestApplication();
     app.setGlobalPrefix('v1');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
@@ -71,7 +83,21 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     const adminToken0 = await login(adminPhone);
     const prisma = app.get(PrismaService);
     await prisma.user.update({ where: { phone: adminPhone }, data: { roles: ['ADMIN'] } });
-    const adminToken = (await call('POST', '/auth/refresh', undefined, adminToken0)).body.accessToken;
+    const adminNoMfa = (await call('POST', '/auth/refresh', undefined, adminToken0)).body.accessToken;
+
+    // Sans 2FA, le rôle ADMIN ne suffit pas.
+    const blocked = await call('GET', '/partner-applications', undefined, adminNoMfa);
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.body.code, 'MFA_REQUIRED');
+    const setup = await call('POST', '/auth/totp/setup', undefined, adminNoMfa);
+    assert.match(setup.body.otpauthUrl, /^otpauth:\/\/totp\/KHEddAR/);
+    const code = hotp(setup.body.secret, currentStep());
+    const enabled = await call('POST', '/auth/totp/enable', { code }, adminNoMfa);
+    assert.equal(enabled.status, 200);
+    assert.equal(enabled.body.user.totpSecretEnc, undefined);
+    assert.equal((await call('POST', '/auth/totp/verify', { code }, adminNoMfa)).status, 401, 'rejeu refusé');
+    const adminToken = enabled.body.accessToken;
+    assert.equal((await call('POST', '/auth/refresh', undefined, adminToken)).status, 200);
 
     const created = await call('POST', '/partner-applications', { kind: 'MERCHANT', payload: { legalName: 'Épicerie Test SARL' } }, merchantToken);
     assert.equal(created.status, 201);
@@ -83,7 +109,21 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     await call('PATCH', `/partner-applications/${id}`, {
       payload: { legalName: 'Épicerie Test SARL', displayNameFr: 'Épicerie Test', zone: 'RABAT', storeAddress: 'Agdal', contactName: 'Mohammed' },
     }, merchantToken);
+    // Pièce justificative : lien d'envoi, refus si le fichier n'est pas dans le stockage, puis confirmation.
+    const up = await call('POST', `/partner-applications/${id}/documents/upload-url`, { type: 'REGISTRE_COMMERCE', contentType: 'application/pdf', size: 1000 }, merchantToken);
+    assert.equal(up.status, 201);
+    assert.match(up.body.storageKey, new RegExp(`^applications/${id}/registre_commerce-.+\\.pdf$`));
+    assert.equal((await call('POST', `/partner-applications/${id}/documents/upload-url`, { type: 'PHOTO', contentType: 'image/gif', size: 1000 }, merchantToken)).status, 400);
+    assert.equal((await call('POST', `/partner-applications/${id}/documents`, { type: 'REGISTRE_COMMERCE', storageKey: up.body.storageKey }, merchantToken)).status, 400);
+    storage.objects.set(up.body.storageKey, { contentType: 'application/pdf', size: 1000 });
+    const doc = await call('POST', `/partner-applications/${id}/documents`, { type: 'REGISTRE_COMMERCE', storageKey: up.body.storageKey }, merchantToken);
+    assert.equal(doc.status, 201);
+    const otherToken = await login(rnd());
+    assert.equal((await call('GET', `/partner-applications/${id}/documents/${doc.body.id}/download-url`, undefined, otherToken)).status, 403);
+
     assert.equal((await call('POST', `/partner-applications/${id}/transition`, { to: 'SUBMITTED' }, merchantToken)).status, 201);
+    // Dossier soumis : plus de modification des pièces.
+    assert.equal((await call('POST', `/partner-applications/${id}/documents/upload-url`, { type: 'PHOTO', contentType: 'image/png', size: 10 }, merchantToken)).status, 400);
 
     // Le demandeur ne peut pas s'approuver lui-même ; la file admin est réservée.
     assert.equal((await call('POST', `/partner-applications/${id}/transition`, { to: 'UNDER_REVIEW' }, merchantToken)).status, 403);
@@ -101,6 +141,8 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     assert.equal(me.body.merchantMemberships[0].merchant.active, true);
 
     const full = await call('GET', `/partner-applications/${id}`, undefined, adminToken);
+    assert.equal(full.body.documents.length, 1);
+    assert.equal((await call('GET', `/partner-applications/${id}/documents/${doc.body.id}/download-url`, undefined, adminToken)).status, 200);
     assert.deepEqual(full.body.events.map((e: any) => e.toStatus), ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED']);
 
     await call('POST', `/partner-applications/${id}/transition`, { to: 'SUSPENDED', note: 'Contrôle qualité' }, adminToken);

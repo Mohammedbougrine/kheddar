@@ -10,6 +10,8 @@
     "test": "node --test --test-concurrency=1 -r ts-node/register/transpile-only test/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1190.0",
+    "@aws-sdk/s3-request-presigner": "^3.1190.0",
     "@kheddar/db": "workspace:*",
     "@kheddar/shared": "workspace:*",
     "@nestjs/common": "^11.0.0",

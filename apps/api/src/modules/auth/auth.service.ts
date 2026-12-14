@@ -17,23 +17,31 @@ export class AuthService {
       update: {},
       create: { phone: normalized, roles: ['CUSTOMER'] },
     });
-    return { accessToken: await this.sign(user), user };
+    return { accessToken: await this.sign(user), user: publicUser(user) };
   }
 
-  sign(user: { id: string; phone: string; roles: string[] }) {
-    const payload: AuthUser = { sub: user.id, phone: user.phone, roles: user.roles as AuthUser['roles'] };
+  sign(user: { id: string; phone: string; roles: string[] }, mfa = false) {
+    const payload: AuthUser = { sub: user.id, phone: user.phone, roles: user.roles as AuthUser['roles'], mfa };
     return this.jwt.signAsync(payload);
   }
 
-  async refresh(userId: string) {
+  /** Rôles relus en base ; le 2e facteur déjà validé est conservé. */
+  async refresh(userId: string, mfa = false) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    return { accessToken: await this.sign(user), user };
+    return { accessToken: await this.sign(user, mfa), user: publicUser(user) };
   }
 
-  me(userId: string) {
-    return this.prisma.user.findUniqueOrThrow({
+  async me(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       include: { merchantMemberships: { include: { merchant: true } }, courier: true },
     });
+    return publicUser(user);
   }
+}
+
+/** Jamais de secret TOTP dans les réponses. */
+function publicUser<T extends { totpSecretEnc?: string | null; totpLastStep?: number | null; totpEnabledAt?: Date | null }>(u: T) {
+  const { totpSecretEnc, totpLastStep, ...rest } = u;
+  return { ...rest, totpEnabled: !!u.totpEnabledAt };
 }

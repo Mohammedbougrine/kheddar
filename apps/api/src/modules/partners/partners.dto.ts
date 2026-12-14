@@ -1,4 +1,5 @@
-import { IsIn, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { DOCUMENT_TYPES, type DocumentType } from './documents.service';
 import { PartnerApplicationStatus } from '@kheddar/shared';
 
 export class CreateApplicationDto {
@@ -22,4 +23,25 @@ export class TransitionDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
+}
+
+export class UploadRequestDto {
+  @IsIn(DOCUMENT_TYPES as unknown as string[])
+  type!: DocumentType;
+
+  @IsString()
+  contentType!: string;
+
+  @IsInt()
+  @Min(1)
+  size!: number;
+}
+
+export class ConfirmDocumentDto {
+  @IsIn(DOCUMENT_TYPES as unknown as string[])
+  type!: DocumentType;
+
+  @IsString()
+  @MaxLength(300)
+  storageKey!: string;
 }
