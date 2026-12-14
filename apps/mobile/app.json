@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "KHEddAR",
+    "slug": "kheddar",
+    "scheme": "kheddar",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "plugins": ["expo-router"],
+    "extra": { "supportsRTL": true },
+    "android": { "package": "ma.kheddar.app" },
+    "ios": { "bundleIdentifier": "ma.kheddar.app" }
+  }
+}

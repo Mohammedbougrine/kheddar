@@ -1,0 +1,269 @@
+// Schéma initial KHEddAR (lot 1). PostGIS activé ; montants en centimes (BigInt).
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+enum Role {
+  CUSTOMER
+  MERCHANT
+  COURIER
+  ADMIN
+}
+
+enum Locale {
+  fr
+  ar
+}
+
+enum Zone {
+  TEMARA
+  RABAT
+  SALE
+  KENITRA
+}
+
+enum PartnerKind {
+  MERCHANT
+  COURIER
+}
+
+enum PartnerApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  NEEDS_CORRECTION
+  APPROVED
+  REJECTED
+  SUSPENDED
+  CLOSED
+}
+
+enum FleetOwner {
+  KHEDDAR
+  MERCHANT
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  REJECTED
+  CANCELLED
+  UNDELIVERED
+}
+
+model User {
+  id          String   @id @default(uuid())
+  phone       String   @unique
+  email       String?  @unique
+  fullName    String?
+  locale      Locale   @default(fr)
+  roles       Role[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  merchantMemberships MerchantMember[]
+  courier             Courier?
+  addresses           Address[]
+  orders              Order[]          @relation("CustomerOrders")
+  applications        PartnerApplication[]
+}
+
+model OtpChallenge {
+  id         String   @id @default(uuid())
+  phone      String
+  codeHash   String
+  attempts   Int      @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model PartnerApplication {
+  id           String                   @id @default(uuid())
+  kind         PartnerKind
+  status       PartnerApplicationStatus @default(DRAFT)
+  applicantId  String
+  applicant    User                     @relation(fields: [applicantId], references: [id])
+  payload      Json
+  reviewerNote String?
+  submittedAt  DateTime?
+  decidedAt    DateTime?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  documents ApplicationDocument[]
+  events    ApplicationEvent[]
+}
+
+model ApplicationDocument {
+  id            String             @id @default(uuid())
+  applicationId String
+  application   PartnerApplication @relation(fields: [applicationId], references: [id])
+  type          String
+  storageKey    String
+  createdAt     DateTime           @default(now())
+}
+
+/// Journal immuable des décisions d'approbation (audit).
+model ApplicationEvent {
+  id            String                   @id @default(uuid())
+  applicationId String
+  application   PartnerApplication       @relation(fields: [applicationId], references: [id])
+  fromStatus    PartnerApplicationStatus?
+  toStatus      PartnerApplicationStatus
+  actorId       String
+  note          String?
+  createdAt     DateTime                 @default(now())
+}
+
+model Merchant {
+  id            String   @id @default(uuid())
+  legalName     String
+  displayNameFr String
+  displayNameAr String?
+  zone          Zone
+  active        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  members  MerchantMember[]
+  stores   Store[]
+  couriers Courier[]
+  products Product[]
+  orders   Order[]
+}
+
+model MerchantMember {
+  userId     String
+  merchantId String
+  role       String   @default("OWNER")
+  user       User     @relation(fields: [userId], references: [id])
+  merchant   Merchant @relation(fields: [merchantId], references: [id])
+
+  @@id([userId, merchantId])
+}
+
+model Store {
+  id         String   @id @default(uuid())
+  merchantId String
+  merchant   Merchant @relation(fields: [merchantId], references: [id])
+  name       String
+  address    String
+  location   Unsupported("geography(Point, 4326)")?
+  zone       Zone
+  createdAt  DateTime @default(now())
+}
+
+/// Livreur : flotte KHEddAR (salarié) ou flotte propre d'un commerçant.
+model Courier {
+  id         String     @id @default(uuid())
+  userId     String     @unique
+  user       User       @relation(fields: [userId], references: [id])
+  fleet      FleetOwner @default(KHEDDAR)
+  merchantId String?
+  merchant   Merchant?  @relation(fields: [merchantId], references: [id])
+  vehicle    String?
+  zone       Zone
+  active     Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+}
+
+model Category {
+  id       String    @id @default(uuid())
+  slug     String    @unique
+  nameFr   String
+  nameAr   String
+  products Product[]
+}
+
+model Product {
+  id          String    @id @default(uuid())
+  merchantId  String
+  merchant    Merchant  @relation(fields: [merchantId], references: [id])
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  nameFr      String
+  nameAr      String?
+  priceCents  BigInt
+  available   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  orderItems  OrderItem[]
+}
+
+model Address {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  label     String?
+  line      String
+  zone      Zone
+  location  Unsupported("geography(Point, 4326)")?
+  createdAt DateTime @default(now())
+}
+
+/// Panier mono-commerçant : une commande = un commerçant.
+model Order {
+  id              String      @id @default(uuid())
+  number          String      @unique
+  customerId      String
+  customer        User        @relation("CustomerOrders", fields: [customerId], references: [id])
+  merchantId      String
+  merchant        Merchant    @relation(fields: [merchantId], references: [id])
+  status          OrderStatus @default(PENDING)
+  subtotalCents   BigInt
+  deliveryFeeCents BigInt
+  totalCents      BigInt
+  deliveryAddress Json
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  items  OrderItem[]
+  events OrderEvent[]
+}
+
+model OrderItem {
+  id             String  @id @default(uuid())
+  orderId        String
+  order          Order   @relation(fields: [orderId], references: [id])
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  nameSnapshot   String
+  unitPriceCents BigInt
+  quantity       Int
+}
+
+model OrderEvent {
+  id         String       @id @default(uuid())
+  orderId    String
+  order      Order        @relation(fields: [orderId], references: [id])
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  actorId    String?
+  createdAt  DateTime     @default(now())
+}
+
+/// Outbox transactionnelle pour la synchro commande / livraison / paiement.
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  aggregate   String
+  aggregateId String
+  type        String
+  payload     Json
+  createdAt   DateTime  @default(now())
+  publishedAt DateTime?
+
+  @@index([publishedAt])
+}
