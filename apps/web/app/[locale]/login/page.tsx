@@ -25,11 +25,11 @@ function LoginForm({ locale }: { locale: string }) {
   }
 
   return (
-    <Card className="max-w-sm">
+    <Card className="mx-auto mt-4 max-w-sm">
       {!sent ? (
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api<{ devCode?: string }>('/auth/otp/request', { body: { phone } }); if (r.devCode) { setDevCode(r.devCode); setCode(r.devCode); } setSent(true); }); }}>
           <Field label={t.phone} type="tel" inputMode="tel" autoComplete="tel" dir="ltr" placeholder="06 12 34 56 78" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-          <Button disabled={busy} className="w-full">{t.sendCode}</Button>
+          <Button variant="accent" disabled={busy} className="w-full">{t.sendCode}</Button>
         </form>
       ) : (
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => {

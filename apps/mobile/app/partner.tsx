@@ -19,7 +19,7 @@ function Chips({ options, value, onChange, disabled }: { options: { value: strin
     <Row style={{ flexWrap: 'wrap' }}>
       {options.map((o) => (
         <Pressable key={o.value} disabled={disabled} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ selected: value === o.value }}
-          style={{ borderWidth: 1, borderColor: value === o.value ? colors.primary : colors.border, backgroundColor: value === o.value ? '#d1fae5' : '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, opacity: disabled ? 0.6 : 1 }}>
+          style={{ borderWidth: 1, borderColor: value === o.value ? colors.accent : colors.border, backgroundColor: value === o.value ? '#fff8d6' : '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, opacity: disabled ? 0.6 : 1 }}>
           <T style={{ fontSize: 14 }}>{o.label}</T>
         </Pressable>
       ))}
@@ -67,7 +67,7 @@ function Editor({ app, onChange }: { app: App; onChange: () => void }) {
         <Badge status={app.status} label={label(t, `st.${app.status}`)} />
       </Row>
       {app.reviewerNote ? (
-        <View style={{ backgroundColor: '#fff7ed', padding: 12, borderRadius: 10 }}>
+        <View style={{ backgroundColor: '#fff8d6', borderLeftWidth: 4, borderLeftColor: colors.accent, padding: 12, borderRadius: 10 }}>
           <T style={{ fontSize: 14 }}>{t.reviewerNote} : {app.reviewerNote}</T>
         </View>
       ) : null}

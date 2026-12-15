@@ -4,6 +4,9 @@ import { getLocales } from 'expo-localization';
 const fr = {
   tagline: 'Vos commerçants préférés, livrés chez vous',
   zones: 'Témara · Rabat · Salé · Kénitra',
+  slogan: 'Commandez • Achetez • Recevez',
+  heroTitle: 'Votre marketplace locale à Rabat',
+  cod: 'Paiement à la livraison',
   login: 'Connexion',
   logout: 'Déconnexion',
   phone: 'Numéro de téléphone',
@@ -47,6 +50,9 @@ export type Dict = typeof fr;
 const ar: Dict = {
   tagline: 'متاجرك المفضلة، توصل إلى بابك',
   zones: 'تمارة · الرباط · سلا · القنيطرة',
+  slogan: 'اطلب • اشترِ • استلم',
+  heroTitle: 'سوقك المحلي',
+  cod: 'الدفع عند الاستلام',
   login: 'تسجيل الدخول',
   logout: 'تسجيل الخروج',
   phone: 'رقم الهاتف',

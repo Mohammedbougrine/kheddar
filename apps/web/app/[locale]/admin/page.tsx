@@ -6,6 +6,7 @@ import { api, session, token } from '../../../lib/api';
 import { DOC_LABELS, FIELDS, ZONE_LABELS, lang, type Kind } from '../../../lib/forms';
 import { getDict, type Dict } from '../../dictionaries';
 import { Shell } from '../../../components/shell';
+import { IconBag, IconBike, IconChart, IconDashboard, IconFolder, IconStore } from '../../../components/icons';
 import { Button, Card, ErrorText, Field, StatusBadge } from '../../../components/ui';
 
 type Doc = { id: string; type: string; sizeBytes: number };
@@ -49,7 +50,7 @@ function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
       {!enabled && setup && (
         <div className="space-y-2 text-sm">
           <p>{t.mfaSetup}</p>
-          <a className="break-all text-emerald-700 underline" href={setup.otpauthUrl} dir="ltr">{setup.otpauthUrl}</a>
+          <a className="break-all text-brand-700 underline" href={setup.otpauthUrl} dir="ltr">{setup.otpauthUrl}</a>
           <p dir="ltr" className="font-mono">{setup.secret}</p>
         </div>
       )}
@@ -112,7 +113,7 @@ function Detail({ app, t, locale, onChange }: { app: App; t: Dict; locale: strin
         <h3 className="mb-2 font-medium">{t.documents}</h3>
         <ul className="space-y-1 text-sm">
           {(app.documents ?? []).map((d) => (
-            <li key={d.id}><button className="text-emerald-700 underline" onClick={() => openDoc(d.id)}>{DOC_LABELS[d.type]?.[l] ?? d.type}</button></li>
+            <li key={d.id}><button className="text-brand-700 underline" onClick={() => openDoc(d.id)}>{DOC_LABELS[d.type]?.[l] ?? d.type}</button></li>
           ))}
         </ul>
       </section>
@@ -157,6 +158,7 @@ function BackOffice({ locale }: { locale: string }) {
   const [apps, setApps] = useState<App[]>([]);
   const [selected, setSelected] = useState<App | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [counts, setCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     const s = session();
@@ -166,7 +168,9 @@ function BackOffice({ locale }: { locale: string }) {
 
   const load = useCallback(async (selectId?: string) => {
     try {
-      setApps(await api<App[]>(`/partner-applications${filter ? `?status=${filter}` : ''}`));
+      const all = await api<App[]>('/partner-applications');
+      setCounts(all.reduce<Record<string, number>>((acc, a) => ({ ...acc, [a.status]: (acc[a.status] ?? 0) + 1 }), {}));
+      setApps(filter ? all.filter((a) => a.status === filter) : all);
       if (selectId) setSelected(await api<App>(`/partner-applications/${selectId}`));
     } catch (e) {
       setError((e as Error).message);
@@ -180,15 +184,25 @@ function BackOffice({ locale }: { locale: string }) {
   if (!mfa) return <MfaGate t={t} onDone={() => setMfa(true)} />;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+    <div className="space-y-6">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {(['SUBMITTED', 'UNDER_REVIEW', 'NEEDS_CORRECTION', 'APPROVED'] as const).map((st) => (
+        <button key={st} onClick={() => { setFilter(st); setSelected(null); }}
+          className={`rounded-2xl border bg-white p-4 text-start shadow-sm ${filter === st ? 'border-brand-600 ring-2 ring-brand-600/20' : 'border-slate-200/80'}`}>
+          <div className="text-3xl font-extrabold text-brand-900">{counts[st] ?? 0}</div>
+          <div className="mt-1 text-sm text-slate-600">{t[`kpi.${st}` as keyof Dict]}</div>
+        </button>
+      ))}
+    </div>
+    <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
       <aside className="space-y-3">
-        <select className="min-h-11 w-full rounded-lg border border-slate-300 px-3" value={filter} onChange={(e) => { setFilter(e.target.value); setSelected(null); }}>
+        <select className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3" value={filter} onChange={(e) => { setFilter(e.target.value); setSelected(null); }}>
           <option value="">{t.all}</option>
           {Object.values(PartnerApplicationStatus).map((s) => <option key={s} value={s}>{t[`st.${s}` as keyof Dict]}</option>)}
         </select>
         {apps.map((a) => (
           <button key={a.id} onClick={() => load(a.id)}
-            className={`w-full rounded-lg border p-3 text-start text-sm ${selected?.id === a.id ? 'border-emerald-600' : 'border-slate-200'}`}>
+            className={`w-full rounded-xl border bg-white p-3 text-start text-sm shadow-sm ${selected?.id === a.id ? 'border-brand-600 ring-2 ring-brand-600/20' : 'border-slate-200/80'}`}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium">{a.payload.displayNameFr || a.payload.fullName || t[`k.${a.kind}` as keyof Dict]}</span>
               <StatusBadge status={a.status} label={t[`st.${a.status}` as keyof Dict]} />
@@ -200,14 +214,24 @@ function BackOffice({ locale }: { locale: string }) {
       </aside>
       {selected && <Detail key={`${selected.id}-${selected.status}`} app={selected} t={t} locale={locale} onChange={() => load(selected.id)} />}
     </div>
+    </div>
   );
 }
 
 export default function AdminPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = use(params);
+  const t = getDict(locale);
+  const nav = [
+    { label: t.dashboard, icon: <IconDashboard />, soon: true },
+    { label: t.applications, icon: <IconFolder />, active: true, href: `/${locale}/admin` },
+    { label: t.merchants, icon: <IconStore />, soon: true },
+    { label: t.couriers, icon: <IconBike />, soon: true },
+    { label: t.orders, icon: <IconBag />, soon: true },
+    { label: t.billing, icon: <IconChart />, soon: true },
+  ];
   return (
     <Suspense>
-      <Shell locale={locale} title={getDict(locale).queue}>
+      <Shell locale={locale} title={t.queue} nav={nav}>
         <BackOffice locale={locale} />
       </Shell>
     </Suspense>
