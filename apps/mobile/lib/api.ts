@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 /** Adresse de l'API : EXPO_PUBLIC_API_URL, sinon app.json (10.0.2.2 = machine hôte depuis l'émulateur Android). */
 const RAW = process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra?.apiUrl as string) ?? 'http://localhost:3001';
-const BASE = RAW.includes('://') ? RAW : `https://${RAW}`;
+const BASE = (RAW.includes("://") ? RAW : `https://${RAW}`).trim().replace(/\/+$/, "");
 const KEY = 'kheddar.token';
 
 export class ApiError extends Error {
@@ -21,13 +21,22 @@ export const token = {
   clear: async () => (web ? globalThis.localStorage?.removeItem(KEY) : SecureStore.deleteItemAsync(KEY)),
 };
 
+/** Erreur réseau (« Failed to fetch ») : on indique l'adresse d'API utilisée pour faciliter le diagnostic. */
+async function reach(base: string, path: string, run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch {
+    throw new Error(`API injoignable : ${base}/v1${path.split('?')[0]}`);
+  }
+}
+
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const t = await token.get();
-  const res = await fetch(`${BASE}/v1${path}`, {
+  const res = await reach(BASE, path, () => fetch(`${BASE}/v1${path}`, {
     method: init.method ?? (init.body !== undefined ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-  });
+  }));
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body);
   return body as T;
