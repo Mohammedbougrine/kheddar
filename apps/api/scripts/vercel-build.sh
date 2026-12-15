@@ -32,4 +32,7 @@ DATABASE_URL="$MIGRATE_URL" pnpm --filter @kheddar/db seed
 
 step "5/5 build de l'API"
 pnpm --filter @kheddar/api build
+# Dossier statique vide : l'API est servie uniquement par la fonction api/index.js.
+# (Avec outputDirectory ".", Vercel servait api/index.js comme un simple fichier.)
+mkdir -p apps/api/public && touch apps/api/public/.keep
 echo "=== KHEDDAR : build terminé ==="

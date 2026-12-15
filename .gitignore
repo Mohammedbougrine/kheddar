@@ -7,3 +7,4 @@ dist/
 *.log
 apps/mobile/dist/
 *.tsbuildinfo
+apps/api/public/
