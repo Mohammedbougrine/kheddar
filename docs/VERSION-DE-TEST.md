@@ -40,3 +40,8 @@ Créer un compte sur https://vercel.com avec **Continue with GitHub** (offre Hob
 - Neon Free : 1 Go, base en veille après 5 min sans activité (réveil en moins d'une seconde), pas d'expiration.
 - Pas d'envoi de fichiers (pas de stockage configuré) ni de SMS réels.
 - Ne pas y mettre de vraies pièces d'identité ni de données personnelles.
+
+## En cas de problème
+- **« API injoignable : http://localhost:3001… »** : la variable `NEXT_PUBLIC_API_URL` (site) ou `EXPO_PUBLIC_API_URL` (mobile) n'était pas définie au moment du build. La définir, puis **Redeploy** (elle est figée au build).
+- **« API injoignable : https://kheddar-api-xxxx-….vercel.app… »** : c'est une adresse de déploiement, protégée par Vercel. Utiliser l'adresse de production du projet API (Settings → Domains, ex. `https://kheddar-api.vercel.app`), ou désactiver **Settings → Deployment Protection → Vercel Authentication** sur le projet API.
+- **`/v1/health` ne répond pas ou affiche une erreur** : ouvrir le projet API → **Logs**, et envoyer le message d'erreur.

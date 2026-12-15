@@ -2,7 +2,7 @@
 
 const RAW = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 /** Accepte une adresse complète ou un simple nom d'hôte (fourni ainsi par Render). */
-const BASE = RAW.includes('://') ? RAW : `https://${RAW}`;
+const BASE = (RAW.includes("://") ? RAW : `https://${RAW}`).trim().replace(/\/+$/, "");
 const KEY = 'kheddar.token';
 
 export class ApiError extends Error {
@@ -29,13 +29,22 @@ export function session(): { sub: string; phone: string; roles: string[]; mfa?: 
   }
 }
 
+/** Erreur réseau (« Failed to fetch ») : on indique l'adresse d'API utilisée pour faciliter le diagnostic. */
+async function reach(base: string, path: string, run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch {
+    throw new Error(`API injoignable : ${base}/v1${path.split('?')[0]}`);
+  }
+}
+
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const t = token.get();
-  const res = await fetch(`${BASE}/v1${path}`, {
+  const res = await reach(BASE, path, () => fetch(`${BASE}/v1${path}`, {
     method: init.method ?? (init.body ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-  });
+  }));
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body);
   return body as T;
