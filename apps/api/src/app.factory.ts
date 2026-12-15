@@ -13,7 +13,7 @@ import { AppModule } from './app.module';
 export async function createApp(): Promise<INestApplication> {
   const deployed = process.env.NODE_ENV === 'production' || ['production', 'staging'].includes(process.env.APP_ENV ?? '') || !!process.env.VERCEL;
   if (deployed && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'change-me')) throw new Error('JWT_SECRET manquant');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
   app.setGlobalPrefix('v1');
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
