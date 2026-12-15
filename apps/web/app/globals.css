@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+/* Charte KHEddAR (guide d'utilisation v1.0) : vert profond + jaune. */
+@theme {
+  --color-brand-950: #022a19;
+  --color-brand-900: #033c24;
+  --color-brand-800: #05522f;
+  --color-brand-700: #0a6b3c;
+  --color-brand-600: #12844b;
+  --color-brand-100: #dff3e7;
+  --color-brand-50: #f2f8f4;
+  --color-accent-400: #ffd633;
+  --color-accent-500: #f8cb02;
+  --color-accent-600: #d9ae00;
+}
+
+body {
+  background: var(--color-brand-50);
+}

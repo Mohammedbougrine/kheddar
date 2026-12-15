@@ -29,7 +29,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      # L'app mobile (Expo) sera ajoutée à la CI quand elle aura du code.
       - run: pnpm install --frozen-lockfile --filter '!@kheddar/mobile'
       - run: pnpm --filter @kheddar/shared build
       - run: pnpm --filter @kheddar/db build
@@ -37,3 +36,20 @@ jobs:
       - run: pnpm --filter @kheddar/api build
       - run: pnpm --filter @kheddar/api test
       - run: pnpm --filter @kheddar/web build
+
+  mobile:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_OFFLINE: '1'
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @kheddar/mobile... --filter @kheddar/shared
+      - run: pnpm --filter @kheddar/shared build
+      - run: pnpm --filter @kheddar/mobile typecheck
+      - run: pnpm --filter @kheddar/mobile exec expo export --platform android --output-dir /tmp/mobile-dist

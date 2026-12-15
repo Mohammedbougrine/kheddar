@@ -21,7 +21,16 @@ export class OtpService {
     return `+212${m[1]}`;
   }
 
-  async request(rawPhone: string): Promise<{ phone: string; expiresInSec: number }> {
+  /**
+   * Version de test uniquement : renvoie le code dans la réponse (pas de SMS réel).
+   * Refusé si APP_ENV=production ou NODE_ENV=production, et seulement avec SMS_PROVIDER=console.
+   */
+  static echoEnabled(env = process.env): boolean {
+    const prod = env.APP_ENV === 'production' || env.NODE_ENV === 'production';
+    return !prod && env.OTP_DEV_ECHO === 'true' && (env.SMS_PROVIDER ?? 'console') === 'console';
+  }
+
+  async request(rawPhone: string): Promise<{ phone: string; expiresInSec: number; devCode?: string }> {
     const phone = OtpService.normalizePhone(rawPhone);
     const now = Date.now();
     const recent = await this.prisma.otpChallenge.findMany({
@@ -36,7 +45,7 @@ export class OtpService {
       data: { phone, codeHash: hash(code), expiresAt: new Date(now + OtpService.TTL_MS) },
     });
     await this.sms.send(phone, `KHEddAR : votre code est ${code}. كود التحقق: ${code}`);
-    return { phone, expiresInSec: OtpService.TTL_MS / 1000 };
+    return { phone, expiresInSec: OtpService.TTL_MS / 1000, ...(OtpService.echoEnabled() ? { devCode: code } : {}) };
   }
 
   /** Renvoie le téléphone normalisé si le code est bon, sinon null. */

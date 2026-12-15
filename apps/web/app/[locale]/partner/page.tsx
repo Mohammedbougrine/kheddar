@@ -7,6 +7,7 @@ import { api, uploadDocument } from '../../../lib/api';
 import { DOC_LABELS, DOC_TYPES, FIELDS, ZONE_LABELS, lang, type Kind } from '../../../lib/forms';
 import { getDict, type Dict } from '../../dictionaries';
 import { Shell } from '../../../components/shell';
+import { IconBag, IconBike, IconChart, IconDashboard, IconFolder } from '../../../components/icons';
 import { Button, Card, ErrorText, Field, StatusBadge } from '../../../components/ui';
 
 type Doc = { id: string; type: string; contentType: string; sizeBytes: number };
@@ -44,7 +45,7 @@ function Editor({ app, locale, t, onChange }: { app: App; locale: string; t: Dic
         <StatusBadge status={app.status} label={t[`st.${app.status}` as keyof Dict]} />
       </div>
       {app.reviewerNote && (
-        <p className="rounded-lg bg-orange-50 p-3 text-sm"><strong>{t.reviewerNote} :</strong> {app.reviewerNote}</p>
+        <p className="rounded-xl border-s-4 border-accent-500 bg-accent-500/10 p-3 text-sm"><strong>{t.reviewerNote} :</strong> {app.reviewerNote}</p>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -134,7 +135,7 @@ function PartnerSpace({ locale }: { locale: string }) {
         {apps?.length === 0 && <p className="text-sm text-slate-500">{t.noApplication}</p>}
         {apps?.map((a) => (
           <button key={a.id} onClick={() => load(a.id)}
-            className={`flex w-full items-center justify-between rounded-lg border p-3 text-start ${selected?.id === a.id ? 'border-emerald-600' : 'border-slate-200'}`}>
+            className={`flex w-full items-center justify-between rounded-xl border bg-white p-3 text-start shadow-sm ${selected?.id === a.id ? 'border-brand-600 ring-2 ring-brand-600/20' : 'border-slate-200/80'}`}>
             <span>{t[`k.${a.kind}` as keyof Dict]}</span>
             <StatusBadge status={a.status} label={t[`st.${a.status}` as keyof Dict]} />
           </button>
@@ -153,9 +154,18 @@ function PartnerSpace({ locale }: { locale: string }) {
 
 export default function PartnerPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = use(params);
+  const t = getDict(locale);
+  // Espace partenaire : tableau de bord, commandes, facturation et livreurs arrivent aux lots suivants.
+  const nav = [
+    { label: t.dashboard, icon: <IconDashboard />, soon: true },
+    { label: t.myFile, icon: <IconFolder />, active: true, href: `/${locale}/partner` },
+    { label: t.orders, icon: <IconBag />, soon: true },
+    { label: t.billing, icon: <IconChart />, soon: true },
+    { label: t.couriers, icon: <IconBike />, soon: true },
+  ];
   return (
     <Suspense>
-      <Shell locale={locale} title={getDict(locale).myApplications}>
+      <Shell locale={locale} title={t.myApplications} nav={nav}>
         <PartnerSpace locale={locale} />
       </Shell>
     </Suspense>

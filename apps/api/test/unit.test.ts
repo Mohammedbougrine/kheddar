@@ -36,3 +36,11 @@ test('chiffrement des secrets', () => {
   parts[3] = Buffer.from('x').toString('base64');
   assert.throws(() => open(parts.join('.')));
 });
+
+test('code OTP renvoyé seulement en version de test', () => {
+  assert.equal(OtpService.echoEnabled({ OTP_DEV_ECHO: 'true', APP_ENV: 'staging' }), true);
+  assert.equal(OtpService.echoEnabled({ OTP_DEV_ECHO: 'true', APP_ENV: 'production' }), false);
+  assert.equal(OtpService.echoEnabled({ OTP_DEV_ECHO: 'true', NODE_ENV: 'production' }), false);
+  assert.equal(OtpService.echoEnabled({ OTP_DEV_ECHO: 'true', SMS_PROVIDER: 'orange' }), false);
+  assert.equal(OtpService.echoEnabled({}), false);
+});
