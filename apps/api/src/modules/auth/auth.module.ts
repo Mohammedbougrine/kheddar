@@ -5,13 +5,14 @@ import { OtpService } from './otp.service';
 import { TotpService } from './totp.service';
 import { ConsoleSmsProvider, SMS_PROVIDER } from './sms.provider';
 import { OrangeSmsProvider, orangeConfigFromEnv } from './orange-sms.provider';
+import { isProduction } from '../../common/env';
 
 /** SMS_PROVIDER=orange en staging/production ; console (logs) en dev. */
 function smsProvider() {
   const kind = process.env.SMS_PROVIDER ?? 'console';
   if (kind === 'orange') return new OrangeSmsProvider(orangeConfigFromEnv());
   if (kind === 'console') {
-    if (process.env.NODE_ENV === 'production' || process.env.APP_ENV === 'production') throw new Error('SMS_PROVIDER=console interdit en production');
+    if (isProduction()) throw new Error('SMS_PROVIDER=console interdit en production');
     return new ConsoleSmsProvider();
   }
   throw new Error(`SMS_PROVIDER inconnu : ${kind}`);

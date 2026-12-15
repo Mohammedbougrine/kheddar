@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { isProduction } from '../../common/env';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { SMS_PROVIDER, type SmsProvider } from './sms.provider';
@@ -23,10 +24,10 @@ export class OtpService {
 
   /**
    * Version de test uniquement : renvoie le code dans la réponse (pas de SMS réel).
-   * Refusé si APP_ENV=production ou NODE_ENV=production, et seulement avec SMS_PROVIDER=console.
+   * Refusé en production (APP_ENV=production, ou NODE_ENV=production sans APP_ENV), et seulement avec SMS_PROVIDER=console.
    */
   static echoEnabled(env = process.env): boolean {
-    const prod = env.APP_ENV === 'production' || env.NODE_ENV === 'production';
+    const prod = isProduction(env);
     return !prod && env.OTP_DEV_ECHO === 'true' && (env.SMS_PROVIDER ?? 'console') === 'console';
   }
 
