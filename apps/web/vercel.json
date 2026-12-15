@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter \"@kheddar/web...\"",
+  "buildCommand": "cd ../.. && pnpm --filter @kheddar/shared build && pnpm --filter @kheddar/web build"
+}

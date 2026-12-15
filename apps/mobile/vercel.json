@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter \"@kheddar/mobile...\"",
+  "buildCommand": "cd ../.. && pnpm --filter @kheddar/shared build && cd apps/mobile && EXPO_OFFLINE=1 CI=1 npx expo export --platform web --output-dir dist",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

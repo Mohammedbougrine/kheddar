@@ -49,3 +49,7 @@ Toute action admin exige le rôle ADMIN **et** un jeton validé par TOTP (Google
 ## Tests
 
 `pnpm --filter @kheddar/api test` : tests unitaires, plus un parcours complet si `DATABASE_URL` pointe vers une base migrée.
+
+## Version de test en ligne
+
+Vercel (API, site, aperçu mobile) + Neon (base), gratuits et sans carte bancaire : voir `docs/VERSION-DE-TEST.md`.

@@ -1,18 +1,42 @@
-# Version de test en ligne (Render)
+# Version de test en ligne (Vercel + Neon, gratuits, sans carte bancaire)
 
-1. Créer un compte sur https://render.com en se connectant avec GitHub, et autoriser l'accès au dépôt `kheddar`.
-2. Dans Render : **New** → **Blueprint** → choisir le dépôt `kheddar` (branche `main`).
-3. Render demande `SEED_ADMIN_PHONE` : saisir ton numéro au format `+2126XXXXXXXX`. Ce numéro devient administrateur.
-4. Cliquer **Deploy Blueprint**. Le premier déploiement prend 10 à 15 minutes.
-5. Ouvrir :
-   - `https://kheddar-web….onrender.com/fr` : site (dossiers et back-office `/fr/admin`) ;
-   - `https://kheddar-mobile-preview….onrender.com` : aperçu de l'app mobile, à ouvrir sur le téléphone.
+Trois projets Vercel à partir du même dépôt `kheddar` : l'API, le site (avec le back-office) et l'aperçu de l'app mobile. La base PostgreSQL (avec PostGIS) est chez Neon, créée depuis Vercel.
 
-Connexion : saisir le numéro, le code s'affiche à l'écran (pas de SMS dans cette version).
-Back-office : la première fois, scanner le lien de double authentification avec Google Authenticator ou Authy.
+## 1. Compte
+Créer un compte sur https://vercel.com avec **Continue with GitHub** (offre Hobby, gratuite) et autoriser l'accès au dépôt `kheddar`.
 
-Limites de la version de test :
-- services gratuits en veille après 15 min sans visite (premier chargement ~1 min) ;
-- base gratuite supprimée après 30 jours (14 jours pour passer à une offre payante) ;
-- pas d'envoi de fichiers (pas de stockage configuré) ni de SMS réels ;
-- ne pas y mettre de vraies pièces d'identité ou données personnelles.
+## 2. API
+1. **Add New → Project** → importer `kheddar`.
+2. **Project Name** : `kheddar-api`. **Root Directory** : `apps/api`. Ne rien changer d'autre.
+3. **Environment Variables** : coller ce bloc (le formulaire accepte un collage de plusieurs lignes), en remplaçant les valeurs entre < > :
+   ```
+   APP_ENV=staging
+   SMS_PROVIDER=console
+   OTP_DEV_ECHO=true
+   SEED_ADMIN_PHONE=<ton numéro, ex. +212612345678>
+   JWT_SECRET=<une longue phrase secrète, 40 caractères ou plus>
+   APP_ENCRYPTION_KEY=<une autre longue phrase secrète>
+   ```
+4. **Deploy**. Ce premier déploiement échoue normalement (pas encore de base), c'est attendu.
+5. Dans le projet : **Storage → Create Database → Neon** (offre Free), région **Frankfurt**, puis **Connect** au projet `kheddar-api`.
+6. **Deployments → … → Redeploy**. Ouvrir `https://<adresse de l'API>/v1/health` : doit afficher `"db":"ok"`. Noter cette adresse.
+
+## 3. Site et back-office
+1. **Add New → Project** → `kheddar` à nouveau. **Project Name** : `kheddar-web`. **Root Directory** : `apps/web`.
+2. Variable : `NEXT_PUBLIC_API_URL` = l'adresse de l'API (ex. `https://kheddar-api.vercel.app`).
+3. **Deploy**. Ouvrir l'adresse affichée, puis `/fr/admin` pour le back-office.
+
+## 4. Aperçu de l'app mobile
+1. **Add New → Project** → `kheddar`. **Project Name** : `kheddar-mobile`. **Root Directory** : `apps/mobile`.
+2. Variable : `EXPO_PUBLIC_API_URL` = l'adresse de l'API.
+3. **Deploy**, puis ouvrir l'adresse sur le téléphone.
+
+## Utilisation
+- Connexion : saisir le numéro ; le code s'affiche à l'écran (pas de SMS dans cette version).
+- Back-office : se connecter avec le numéro `SEED_ADMIN_PHONE`, puis scanner le lien de double authentification avec Google Authenticator ou Authy.
+- Chaque fusion sur `main` redéploie automatiquement les trois projets.
+
+## Limites
+- Neon Free : 1 Go, base en veille après 5 min sans activité (réveil en moins d'une seconde), pas d'expiration.
+- Pas d'envoi de fichiers (pas de stockage configuré) ni de SMS réels.
+- Ne pas y mettre de vraies pièces d'identité ni de données personnelles.
