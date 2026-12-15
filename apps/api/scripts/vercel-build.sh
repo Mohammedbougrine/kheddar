@@ -4,16 +4,32 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
+STEP="démarrage"
+trap 'echo "KHEDDAR-ECHEC : étape « $STEP » (voir les lignes juste au-dessus)" >&2' ERR
+step() { STEP="$1"; echo ""; echo "=== KHEDDAR : $1 ==="; }
+
+step "1/5 build du paquet shared"
 pnpm --filter @kheddar/shared build
+
+step "2/5 build du paquet db (prisma generate)"
 pnpm --filter @kheddar/db build
 
 # Migrations et données de départ : connexion directe (non poolée) si Neon la fournit.
 MIGRATE_URL="${DATABASE_URL_UNPOOLED:-${DATABASE_URL:-}}"
 if [ -z "$MIGRATE_URL" ]; then
-  echo "ERREUR : DATABASE_URL n'est pas défini dans les variables d'environnement du projet Vercel." >&2
+  echo "KHEDDAR-ECHEC : DATABASE_URL absent pour l'environnement ${VERCEL_ENV:-?}. Ajoute-le dans Settings > Environment Variables (cocher Production ET Preview)." >&2
   exit 1
 fi
+for v in JWT_SECRET SEED_ADMIN_PHONE; do
+  [ -n "${!v:-}" ] || echo "KHEDDAR-AVERTISSEMENT : $v absent pour l'environnement ${VERCEL_ENV:-?}." >&2
+done
+
+step "3/5 migrations de la base"
 DATABASE_URL="$MIGRATE_URL" pnpm --filter @kheddar/db migrate:deploy
+
+step "4/5 données de départ (seed)"
 DATABASE_URL="$MIGRATE_URL" pnpm --filter @kheddar/db seed
 
+step "5/5 build de l'API"
 pnpm --filter @kheddar/api build
+echo "=== KHEDDAR : build terminé ==="
