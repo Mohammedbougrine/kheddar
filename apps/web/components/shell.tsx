@@ -13,24 +13,48 @@ export type NavItem = { label: string; href?: string; active?: boolean; soon?: b
  * Gabarit commun : bandeau vert KHEddAR, puis contenu. Avec `nav`, barre latérale verte
  * (espace commerçant / back-office) qui devient une barre d'onglets défilante sur téléphone.
  */
-export function Shell({ locale, title, requireAuth = true, nav, children }: { locale: string; title: string; requireAuth?: boolean; nav?: NavItem[]; children: ReactNode }) {
+const DEMO_HINT: Record<string, string> = { HUB: '0600000002', COURIER: '0600000003', MERCHANT: '0600000001' };
+
+/** Compte connecté sans le rôle requis : on le dit clairement et on propose de changer de compte. */
+function WrongAccount({ locale, phone, roles }: { locale: string; phone?: string; roles: string[] }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const ar = locale === 'ar';
+  const hint = roles.map((r) => DEMO_HINT[r]).find(Boolean);
+  return (
+    <div className="max-w-xl space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-brand-950">
+      <p className="font-semibold">{ar ? 'هذا الحساب لا يملك صلاحية الدخول إلى هذا الفضاء.' : 'Ce compte n’a pas accès à cet espace.'}</p>
+      <p className="text-sm">{ar ? 'الحساب المتصل' : 'Compte connecté'} : <b dir="ltr">{phone ?? '—'}</b></p>
+      {hint && <p className="text-sm">{ar ? 'في نسخة التجربة، استعمل الرقم' : 'Dans la version de test, connectez-vous avec le'} <b dir="ltr">{hint}</b>.</p>}
+      <button className="rounded-xl bg-brand-700 px-4 py-2 font-semibold text-white hover:bg-brand-800" onClick={() => { token.clear(); router.replace(`/${locale}/login?next=${encodeURIComponent(pathname)}`); }}>
+        {ar ? 'تغيير الحساب' : 'Changer de compte'}
+      </button>
+    </div>
+  );
+}
+
+export function Shell({ locale, title, requireAuth = true, roles, nav, children }: { locale: string; title: string; requireAuth?: boolean; roles?: string[]; nav?: NavItem[]; children: ReactNode }) {
   const t = getDict(locale);
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
   const [ready, setReady] = useState(!requireAuth);
   const [loggedIn, setLoggedIn] = useState(false);
+  const [me, setMe] = useState<{ phone: string; roles: string[] } | null>(null);
   const other = locale === 'ar' ? 'fr' : 'ar';
   const qs = search.toString();
 
   useEffect(() => {
     const s = session();
     setLoggedIn(!!s);
+    setMe(s ? { phone: s.phone, roles: s.roles ?? [] } : null);
     if (requireAuth && !s) {
       router.replace(`/${locale}/login?next=${encodeURIComponent(pathname + (qs ? `?${qs}` : ''))}`);
     } else setReady(true);
   }, [requireAuth, locale, router, pathname, qs]);
 
+  const allowed = !roles?.length || !me || roles.some((r) => me.roles.includes(r));
+  const body = !ready ? null : allowed ? children : <WrongAccount locale={locale} phone={me?.phone} roles={roles ?? []} />;
   const header = (
     <header className="bg-brand-900 text-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -53,7 +77,7 @@ export function Shell({ locale, title, requireAuth = true, nav, children }: { lo
         {header}
         <main className="mx-auto max-w-5xl p-4 sm:p-6">
           <h1 className="mb-5 text-2xl font-bold text-brand-950">{title}</h1>
-          {ready ? children : null}
+          {body}
         </main>
       </div>
     );
@@ -76,12 +100,13 @@ export function Shell({ locale, title, requireAuth = true, nav, children }: { lo
             </Link>
             {loggedIn && <button className="text-white/80 hover:text-white" onClick={() => { token.clear(); router.replace(`/${locale}`); }}>{t.logout}</button>}
           </div>
+          {me && <div className="mt-3 hidden text-xs text-white/60 lg:block" dir="ltr">{me.phone}</div>}
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:px-3">{items}</nav>
       </aside>
       <main className="min-w-0 p-4 sm:p-6 lg:p-8">
         <h1 className="mb-5 text-2xl font-bold text-brand-950">{title}</h1>
-        {ready ? children : null}
+        {body}
       </main>
     </div>
   );

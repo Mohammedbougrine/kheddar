@@ -101,7 +101,7 @@ export default function HubPage({ params }: { params: Promise<{ locale: string }
   const t = getShop(locale);
   return (
     <Suspense>
-      <Shell locale={locale} title={t.hubSpace} nav={[{ label: t.hubSpace, icon: <IconWarehouse />, href: `/${locale}/local`, active: true }]}>
+      <Shell locale={locale} roles={['HUB', 'ADMIN']} title={t.hubSpace} nav={[{ label: t.hubSpace, icon: <IconWarehouse />, href: `/${locale}/local`, active: true }]}>
         <Hub locale={locale} />
       </Shell>
     </Suspense>

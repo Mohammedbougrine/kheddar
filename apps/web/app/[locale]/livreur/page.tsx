@@ -56,7 +56,7 @@ export default function CourierPage({ params }: { params: Promise<{ locale: stri
   const t = getShop(locale);
   return (
     <Suspense>
-      <Shell locale={locale} title={t.myDeliveries} nav={[{ label: t.myDeliveries, icon: <IconBike />, href: `/${locale}/livreur`, active: true }]}>
+      <Shell locale={locale} roles={['COURIER']} title={t.myDeliveries} nav={[{ label: t.myDeliveries, icon: <IconBike />, href: `/${locale}/livreur`, active: true }]}>
         <Deliveries locale={locale} />
       </Shell>
     </Suspense>
