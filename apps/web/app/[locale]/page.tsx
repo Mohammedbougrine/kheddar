@@ -1,62 +1,117 @@
-import Link from 'next/link';
-import { getDict } from '../dictionaries';
-import { Logo } from '../../components/logo';
-import { IconBag, IconBike, IconPin, IconShield, IconStore, IconChart } from '../../components/icons';
+'use client';
 
-export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
-  const t = getDict(locale);
-  const other = locale === 'ar' ? 'fr' : 'ar';
-  const cards = [
-    { k: 'customer', desc: t.customerDesc, href: `/${locale}/login`, icon: <IconBag size={22} /> },
-    { k: 'merchant', desc: t.merchantDesc, href: `/${locale}/partner?kind=MERCHANT`, icon: <IconStore size={22} /> },
-    { k: 'courier', desc: t.courierDesc, href: `/${locale}/partner?kind=COURIER`, icon: <IconBike size={22} /> },
-    { k: 'admin', desc: t.adminDesc, href: `/${locale}/admin`, icon: <IconChart size={22} /> },
-  ] as const;
+import Link from 'next/link';
+import { use, useEffect, useState } from 'react';
+import { ZONE_LABELS } from '@kheddar/shared';
+import { api } from '../../lib/api';
+import { pick, type MerchantRef, type Product } from '../../lib/shop';
+import { getShop } from '../../lib/shop-i18n';
+import { Perks, ProductGrid, SectionTitle, StoreLayout, useCategories } from '../../components/store';
+
+export default function Home({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = use(params);
+  const t = getShop(locale);
+  const cats = useCategories();
+  const [featured, setFeatured] = useState<Product[] | null>(null);
+  const [promos, setPromos] = useState<Product[] | null>(null);
+  const [merchants, setMerchants] = useState<(MerchantRef & { _count: { products: number } })[]>([]);
+  useEffect(() => {
+    api<Product[]>('/products?featured=true&take=10').then(setFeatured).catch(() => setFeatured([]));
+    api<Product[]>('/products?promo=true&take=10').then(setPromos).catch(() => setPromos([]));
+    api<typeof merchants>('/merchants').then(setMerchants).catch(() => setMerchants([]));
+  }, []);
 
   return (
-    <div className="min-h-screen">
+    <StoreLayout locale={locale}>
       <section className="relative overflow-hidden bg-brand-900 text-white">
-        <div className="pointer-events-none absolute -end-24 -top-24 h-72 w-72 rounded-full bg-brand-700/60" />
-        <div className="pointer-events-none absolute -bottom-32 end-1/3 h-64 w-64 rounded-full bg-accent-500/10" />
-        <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-5 sm:px-6">
-          <header className="flex items-center justify-between">
-            <Logo size={44} tagline={locale === 'ar' ? 'اطلب • اشترِ • استلم' : true} />
-            <Link href={`/${other}`} className="rounded-full border border-white/30 px-3 py-1 text-sm hover:bg-white/10">
-              {other === 'ar' ? 'العربية' : 'Français'}
-            </Link>
-          </header>
-          <div className="mt-12 max-w-xl">
-            <h1 className="text-3xl font-extrabold leading-tight sm:text-5xl">
-              {t.heroTitle} <span className="text-accent-500">{locale === 'ar' ? '' : 'à Rabat'}</span>
-            </h1>
-            <p className="mt-4 text-base text-white/85 sm:text-lg">{t.heroSub}</p>
+        <div className="pointer-events-none absolute -end-24 -top-24 h-80 w-80 rounded-full bg-brand-700/60" />
+        <div className="pointer-events-none absolute -bottom-32 end-1/4 h-72 w-72 rounded-full bg-accent-500/10" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:py-16">
+          <div>
+            <p className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-accent-500">{t.heroKicker}</p>
+            <h1 className="mt-4 text-3xl font-extrabold leading-tight sm:text-5xl">{t.heroTitle}</h1>
+            <p className="mt-4 max-w-xl text-base text-white/85 sm:text-lg">{t.heroSub}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={`/${locale}/login`} className="rounded-xl bg-accent-500 px-6 py-3 font-semibold text-brand-950 hover:bg-accent-400">{t.start}</Link>
-              <span className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm text-white/85">{t.cod}</span>
+              <Link href={`/${locale}/rayon/${cats[0]?.slug ?? 'fruits'}`} className="rounded-xl bg-accent-500 px-6 py-3 font-semibold text-brand-950 hover:bg-accent-400">{t.shopNow}</Link>
+              <a href="#rayons" className="rounded-xl border border-white/30 px-6 py-3 font-semibold hover:bg-white/10">{t.seeCategories}</a>
             </div>
+          </div>
+          <div className="hidden grid-cols-3 gap-3 text-6xl lg:grid" aria-hidden="true">
+            {['🍊', '🥕', '🍓', '🌿', '🧺', '🥩', '🐟', '🫒', '🥖'].map((e, i) => (
+              <div key={e} className={`flex aspect-square items-center justify-center rounded-3xl ${i % 2 ? 'bg-white/10' : 'bg-white/5'}`}>{e}</div>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="relative z-10 mx-auto -mt-10 grid max-w-6xl grid-cols-1 gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-        {cards.map(({ k, desc, href, icon }) => (
-          <Link key={k} href={href} className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-900 text-accent-500">{icon}</span>
-            <h2 className="mt-4 font-bold text-brand-950">{t[k]}</h2>
-            <p className="mt-1 text-sm text-slate-600">{desc}</p>
-            <span className="mt-4 inline-block text-sm font-semibold text-brand-700 group-hover:underline">{t.open} {locale === 'ar' ? '←' : '→'}</span>
-          </Link>
-        ))}
-      </section>
+      <div className="mx-auto max-w-7xl space-y-12 px-4 py-8 sm:px-6">
+        <Perks locale={locale} />
 
-      <footer className="mx-auto mt-12 max-w-6xl px-4 pb-10 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-brand-900 px-5 py-4 text-sm text-white">
-          <span className="inline-flex items-center gap-2"><IconPin size={18} />{t.location}</span>
-          <span className="inline-flex items-center gap-2"><IconShield size={18} />{t.secure}</span>
-          <span className="text-white/80">{t.cod}</span>
-        </div>
-      </footer>
-    </div>
+        <section id="rayons">
+          <SectionTitle title={t.ourCategories} locale={locale} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {cats.map((c) => (
+              <Link key={c.slug} href={`/${locale}/rayon/${c.slug}`} className="group flex items-center gap-3 rounded-2xl bg-brand-900 p-4 text-white transition hover:-translate-y-0.5 hover:bg-brand-800">
+                <span className="text-4xl">{c.emoji}</span>
+                <span><span className="block font-bold">{pick(locale, c.nameFr, c.nameAr)}</span><span className="text-xs text-white/70">{c._count?.products ?? 0} {t.products}</span></span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <SectionTitle title={t.seasonal} locale={locale} href={`/${locale}/rayon/fruits`} />
+          <ProductGrid products={featured} locale={locale} />
+        </section>
+
+        <section className="rounded-3xl bg-accent-500 p-6 text-brand-950 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div><h2 className="text-2xl font-extrabold">{t.perkFree}</h2><p className="mt-1">{t.perkCod} · {t.perkSlots}</p></div>
+            <span className="text-6xl" aria-hidden="true">🛵</span>
+          </div>
+        </section>
+
+        <section>
+          <SectionTitle title={t.promos} locale={locale} />
+          <ProductGrid products={promos} locale={locale} />
+        </section>
+
+        <section>
+          <SectionTitle title={t.ourMerchants} locale={locale} />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {merchants.map((m) => (
+              <Link key={m.id} href={`/${locale}/boutique/${m.id}`} className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm hover:shadow-md">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-900 text-2xl font-extrabold text-accent-500">{m.displayNameFr[0]}</span>
+                <span>
+                  <span className="block font-bold text-brand-950">{pick(locale, m.displayNameFr, m.displayNameAr)}</span>
+                  <span className="text-sm text-slate-500">{ZONE_LABELS[m.zone][locale === 'ar' ? 'ar' : 'fr']} · {m._count.products} {t.products}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <SectionTitle title={t.howTitle} locale={locale} />
+          <div className="grid gap-4 md:grid-cols-3">
+            {[['🛒', t.how1, t.how1d], ['🏪', t.how2, t.how2d], ['🛵', t.how3, t.how3d]].map(([e, h, d], i) => (
+              <div key={h} className="rounded-2xl bg-white p-5 shadow-sm">
+                <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-500 font-bold text-brand-950">{i + 1}</span><span className="text-3xl">{e}</span></div>
+                <h3 className="mt-3 text-lg font-bold text-brand-950">{h}</h3>
+                <p className="mt-1 text-sm text-slate-600">{d}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-brand-900 p-6 text-white sm:p-8">
+          <div><h2 className="text-2xl font-extrabold">{t.partnerTitle}</h2><p className="mt-1 text-white/80">{t.partnerSub}</p></div>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/${locale}/partner?kind=MERCHANT`} className="rounded-xl bg-accent-500 px-5 py-3 font-semibold text-brand-950 hover:bg-accent-400">{t.becomeMerchant}</Link>
+            <Link href={`/${locale}/partner?kind=COURIER`} className="rounded-xl border border-white/30 px-5 py-3 font-semibold hover:bg-white/10">{t.becomeCourier}</Link>
+          </div>
+        </section>
+      </div>
+    </StoreLayout>
   );
 }

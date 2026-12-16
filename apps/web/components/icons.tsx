@@ -12,3 +12,15 @@ export const IconChart = (p: { size?: number }) => <I {...p} d="M4 20V4M4 20h16M
 export const IconShield = (p: { size?: number }) => <I {...p} d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4" />;
 export const IconPin = (p: { size?: number }) => <I {...p} d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />;
 export const IconCash = (p: { size?: number }) => <I {...p} d="M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 10v.01M18 14v.01" />;
+export const IconSearch = (p: { size?: number }) => <I {...p} d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />;
+export const IconCart = (p: { size?: number }) => <I {...p} d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 21h.01M17 21h.01" />;
+export const IconUser = (p: { size?: number }) => <I {...p} d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />;
+export const IconTruck = (p: { size?: number }) => <I {...p} d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01" />;
+export const IconClock = (p: { size?: number }) => <I {...p} d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />;
+export const IconPhone = (p: { size?: number }) => <I {...p} d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />;
+export const IconBox = (p: { size?: number }) => <I {...p} d="M21 8l-9-5-9 5 9 5zM3 8v8l9 5 9-5V8M12 13v8" />;
+export const IconWarehouse = (p: { size?: number }) => <I {...p} d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10" />;
+export const IconPlus = (p: { size?: number }) => <I {...p} d="M12 5v14M5 12h14" />;
+export const IconMinus = (p: { size?: number }) => <I {...p} d="M5 12h14" />;
+export const IconTrash = (p: { size?: number }) => <I {...p} d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />;
+export const IconCheck = (p: { size?: number }) => <I {...p} d="M5 12l5 5L20 7" />;

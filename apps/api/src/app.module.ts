@@ -1,9 +1,12 @@
+import './common/bigint-json';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { HealthController } from './modules/health/health.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { PartnersModule } from './modules/partners/partners.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
+import { OrdersModule } from './modules/orders/orders.module';
 import { PrismaModule } from './common/prisma/prisma.service';
 import { AuthGuard } from './common/auth/auth.guard';
 import { StorageModule } from './common/storage/storage.service';
@@ -20,6 +23,8 @@ import { StorageModule } from './common/storage/storage.service';
     }),
     AuthModule,
     PartnersModule,
+    CatalogModule,
+    OrdersModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

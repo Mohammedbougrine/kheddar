@@ -7,6 +7,8 @@ export const OrderStatus = {
   ACCEPTED: 'ACCEPTED',
   PREPARING: 'PREPARING',
   READY_FOR_PICKUP: 'READY_FOR_PICKUP',
+  IN_SHUTTLE: 'IN_SHUTTLE',
+  AT_HUB: 'AT_HUB',
   OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
   DELIVERED: 'DELIVERED',
   REJECTED: 'REJECTED',
@@ -15,18 +17,29 @@ export const OrderStatus = {
 } as const;
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
-/** Transitions autorisées de la commande (agrégat maître). */
+/**
+ * Transitions autorisées de la commande (agrégat maître), livraison en deux trajets :
+ * boutique -> local KHEddAR de Témara (navette du commerçant), puis local -> client (livreur KHEddAR, encaisse le COD).
+ */
 export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ['ACCEPTED', 'REJECTED', 'CANCELLED'],
   ACCEPTED: ['PREPARING', 'CANCELLED'],
   PREPARING: ['READY_FOR_PICKUP', 'CANCELLED'],
-  READY_FOR_PICKUP: ['OUT_FOR_DELIVERY', 'CANCELLED'],
+  READY_FOR_PICKUP: ['IN_SHUTTLE', 'CANCELLED'],
+  IN_SHUTTLE: ['AT_HUB'],
+  AT_HUB: ['OUT_FOR_DELIVERY', 'CANCELLED'],
   OUT_FOR_DELIVERY: ['DELIVERED', 'UNDELIVERED'],
   DELIVERED: [],
   REJECTED: [],
   CANCELLED: [],
   UNDELIVERED: [],
 };
+
+/** Étapes affichées au client pour le suivi (dans l'ordre). */
+export const ORDER_TRACKING_STEPS: OrderStatus[] = ['PENDING', 'ACCEPTED', 'PREPARING', 'IN_SHUTTLE', 'AT_HUB', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+
+export const PaymentStatus = { PENDING: 'PENDING', COLLECTED: 'COLLECTED', RECONCILED: 'RECONCILED', VOIDED: 'VOIDED' } as const;
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
 export const PartnerApplicationStatus = {
   DRAFT: 'DRAFT',

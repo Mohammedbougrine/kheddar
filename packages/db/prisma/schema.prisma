@@ -15,6 +15,8 @@ enum Role {
   MERCHANT
   COURIER
   ADMIN
+  /// Opérateur du local de Témara (réception navette, attribution livreur, caisse COD).
+  HUB
 }
 
 enum Locale {
@@ -45,6 +47,14 @@ enum PartnerApplicationStatus {
   CLOSED
 }
 
+/// Paiement à la livraison (COD) : encaissé par le livreur KHEddAR, remis au local.
+enum PaymentStatus {
+  PENDING
+  COLLECTED
+  RECONCILED
+  VOIDED
+}
+
 enum FleetOwner {
   KHEDDAR
   MERCHANT
@@ -55,6 +65,8 @@ enum OrderStatus {
   ACCEPTED
   PREPARING
   READY_FOR_PICKUP
+  IN_SHUTTLE
+  AT_HUB
   OUT_FOR_DELIVERY
   DELIVERED
   REJECTED
@@ -192,6 +204,7 @@ model Courier {
   zone       Zone
   active     Boolean    @default(false)
   createdAt  DateTime   @default(now())
+  deliveries Order[]    @relation("CourierDeliveries")
 }
 
 model Category {
@@ -199,6 +212,8 @@ model Category {
   slug     String    @unique
   nameFr   String
   nameAr   String
+  emoji    String?
+  position Int       @default(0)
   products Product[]
 }
 
@@ -210,7 +225,16 @@ model Product {
   category    Category? @relation(fields: [categoryId], references: [id])
   nameFr      String
   nameAr      String?
+  descriptionFr String?
+  descriptionAr String?
+  /// Unité de vente affichée : kg, pièce, botte, barquette 500 g...
+  unit        String    @default("pièce")
+  emoji       String?
+  imageUrl    String?
   priceCents  BigInt
+  /// Prix barré (promotion) : affiché si supérieur au prix.
+  compareAtCents BigInt?
+  featured    Boolean   @default(false)
   available   Boolean   @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -237,6 +261,19 @@ model Order {
   merchantId      String
   merchant        Merchant    @relation(fields: [merchantId], references: [id])
   status          OrderStatus @default(PENDING)
+  zone            Zone
+  customerName    String
+  customerPhone   String
+  deliverySlot    String?
+  note            String?
+  cancelReason    String?
+  /// Livreur KHEddAR (local -> client), attribué au local de Témara.
+  courierId       String?
+  courier         Courier?    @relation("CourierDeliveries", fields: [courierId], references: [id])
+  paymentStatus   PaymentStatus @default(PENDING)
+  collectedCents  BigInt?
+  collectedAt     DateTime?
+  reconciledAt    DateTime?
   subtotalCents   BigInt
   deliveryFeeCents BigInt
   totalCents      BigInt
@@ -266,6 +303,7 @@ model OrderEvent {
   fromStatus OrderStatus?
   toStatus   OrderStatus
   actorId    String?
+  note       String?
   createdAt  DateTime     @default(now())
 }
 

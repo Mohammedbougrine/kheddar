@@ -1,0 +1,36 @@
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { DELIVERY_SLOTS, ZONES, type Zone } from '@kheddar/shared';
+
+export class OrderLineDto {
+  @IsUUID() productId!: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(50) quantity!: number;
+}
+
+export class CreateOrderDto {
+  @ValidateNested({ each: true }) @Type(() => OrderLineDto) @ArrayMinSize(1) @ArrayMaxSize(60)
+  items!: OrderLineDto[];
+  @IsIn(ZONES as unknown as string[]) zone!: Zone;
+  @IsString() @MinLength(5) @MaxLength(300) addressLine!: string;
+  @IsString() @MinLength(2) @MaxLength(80) customerName!: string;
+  @IsOptional() @IsIn(DELIVERY_SLOTS as unknown as string[]) deliverySlot?: string;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class MerchantStatusDto {
+  @IsIn(['ACCEPTED', 'REJECTED', 'PREPARING', 'READY_FOR_PICKUP', 'IN_SHUTTLE', 'CANCELLED']) to!: 'ACCEPTED' | 'REJECTED' | 'PREPARING' | 'READY_FOR_PICKUP' | 'IN_SHUTTLE' | 'CANCELLED';
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class AssignDto {
+  @IsUUID() courierId!: string;
+}
+
+export class DeliveredDto {
+  /** Montant encaissé en espèces, en centimes. */
+  @Type(() => Number) @IsInt() @Min(0) @Max(10_000_000) collectedCents!: number;
+}
+
+export class NoteDto {
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}

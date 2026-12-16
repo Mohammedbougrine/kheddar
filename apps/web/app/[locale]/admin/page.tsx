@@ -226,7 +226,7 @@ export default function AdminPage({ params }: { params: Promise<{ locale: string
     { label: t.applications, icon: <IconFolder />, active: true, href: `/${locale}/admin` },
     { label: t.merchants, icon: <IconStore />, soon: true },
     { label: t.couriers, icon: <IconBike />, soon: true },
-    { label: t.orders, icon: <IconBag />, soon: true },
+    { label: t.orders, icon: <IconBag />, href: `/${locale}/local` },
     { label: t.billing, icon: <IconChart />, soon: true },
   ];
   return (
