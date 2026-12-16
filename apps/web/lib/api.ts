@@ -5,9 +5,16 @@ const RAW = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 const BASE = (RAW.includes("://") ? RAW : `https://${RAW}`).trim().replace(/\/+$/, "");
 const KEY = 'kheddar.token';
 
+/** Messages techniques de l'API remplacés par une phrase compréhensible. */
+const FRIENDLY: Record<string, string> = {
+  Unauthorized: 'Vous n’êtes plus connecté (déconnexion ou changement de compte, peut-être dans un autre onglet). Reconnectez-vous pour continuer.',
+  Forbidden: 'Ce compte n’a pas accès à cette page. Changez de compte pour continuer.',
+};
+
 export class ApiError extends Error {
   constructor(public status: number, public body: any) {
-    super(typeof body?.message === 'string' ? body.message : Array.isArray(body?.message) ? body.message.join(', ') : `HTTP ${status}`);
+    const raw = typeof body?.message === 'string' ? body.message : Array.isArray(body?.message) ? body.message.join(', ') : `HTTP ${status}`;
+    super(FRIENDLY[raw] ?? raw);
   }
 }
 
