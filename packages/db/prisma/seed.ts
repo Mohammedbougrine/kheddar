@@ -21,6 +21,59 @@ const CATEGORIES = [
 ];
 const OLD_CATEGORIES = ['restaurants', 'pharmacie-parapharmacie'];
 
+/** Photos réelles libres de droits (licence Unsplash), par nom de produit. */
+const PHOTOS: Record<string, string> = {
+  'Oranges navel': '1611080626919-7cf5a9dbab5b',
+  'Bananes': '1603833665858-e61d17a86224',
+  'Pommes golden': '1731321967733-87167dba4415',
+  'Fraises': '1566804770468-867f6158bda5',
+  'Avocats': '1671624749229-7d37826013b5',
+  'Raisin noir': '1596363505729-4190a9506133',
+  'Citrons': '1590502593747-42a996133562',
+  'Grenades': '1760333949041-1c6e16f1c72c',
+  'Tomates': '1582284540020-8acbe03f4924',
+  'Pommes de terre': '1590165482129-1b8b27698780',
+  'Oignons': '1618512496248-a07fe83aa8cb',
+  'Carottes': '1590868309235-ea34bed7bd7f',
+  'Courgettes': '1692956475726-d4a90d0dfbdf',
+  'Poivrons': '1563565375-f3fdfdbefa83',
+  'Brocoli': '1614336215203-05a588f74627',
+  'Aubergines': '1683543122945-513029986574',
+  'Menthe': '1618130070080-91f4d55a2383',
+  'Coriandre': '1776089770931-e422e57f760c',
+  'Persil': '1758055660473-a61e426ade6e',
+  'Laitue': '1640958904159-51ae08bd3412',
+  'Panier Essentiel': '1624668430039-0175a0fbf006',
+  'Panier Grande Famille': '1635774855717-0aec182f92cc',
+  'Panier Salades et Fruits': '1628689469838-524a4a973b8e',
+  'Viande hachée de bœuf': '1612078894671-f11ba41d713e',
+  'Côtelettes d’agneau': '1628543108325-1c27cd7246b3',
+  'Poulet fermier entier': '1672787153720-e85fe802fd9f',
+  'Blanc de dinde': '1604503468506-a8da13d82791',
+  'Merguez maison': '1607623814075-e51df1bdc82f',
+  'Sardines': '1655303717487-1a741e38fe3c',
+  'Daurade royale': '1510130387422-82bed34b37e9',
+  'Crevettes': '1548587468-971ebe4c8c3b',
+  'Filet de merlan': '1633244092661-4519a1ffc67e',
+  'Huile d’olive extra vierge': '1474979266404-7eaacbcd87c5',
+  'Miel d’euphorbe': '1587049352851-8d4e89133924',
+  'Amlou': '1615110250484-e8c3b151b957',
+  'Couscous fin': '1541518763669-27fef04b14ea',
+  'Thé vert gunpowder': '1591299089616-c9604047b1a6',
+  'Dattes Mejhoul': '1771231591559-d19c89ad118a',
+  'Olives vertes cassées': '1698775942613-3e9fc114b2a1',
+  'Olives noires beldi': '1596099477998-880bc06e09f9',
+  'Ras el hanout': '1663325265966-0d17de3e85c5',
+  'Cumin moulu': '1525289722380-f5bf1653d504',
+  'Lben': '1639151082235-406d8eb262b9',
+  'Jben frais': '1624806992066-5ffcf7ca186b',
+  'Œufs beldi': '1506976785307-8732e854ad03',
+  'Pain khobz': '1549413468-cd78edb7e75c',
+  'Msemen': '1640625314547-aee9a7696589',
+  'Cornes de gazelle': '1784386124506-617d0bec2e02',
+};
+const photoUrl = (name: string) => (PHOTOS[name] ? `https://images.unsplash.com/photo-${PHOTOS[name]}?w=640&h=480&fit=crop&q=75&auto=format` : null);
+
 type P = [cat: string, fr: string, ar: string, unit: string, emoji: string, price: number, opts?: { was?: number; featured?: boolean; desc?: string }];
 
 const DEMO: { id: string; owner: string; legalName: string; fr: string; ar: string; zone: Zone; store: string; products: P[] }[] = [
@@ -105,7 +158,7 @@ async function demo() {
     await prisma.merchantMember.upsert({ where: { userId_merchantId: { userId: owner.id, merchantId: m.id } }, update: {}, create: { userId: owner.id, merchantId: m.id } });
     if (!(await prisma.store.findFirst({ where: { merchantId: m.id } }))) await prisma.store.create({ data: { merchantId: m.id, name: m.fr, address: m.store, zone: m.zone } });
     for (const [cat, fr, ar, unit, emoji, price, o = {}] of m.products) {
-      const data = { categoryId: cats[cat], nameFr: fr, nameAr: ar, unit, emoji, priceCents: BigInt(price * 100), compareAtCents: o.was ? BigInt(o.was * 100) : null, featured: !!o.featured, descriptionFr: o.desc ?? null };
+      const data = { categoryId: cats[cat], nameFr: fr, nameAr: ar, unit, emoji, priceCents: BigInt(price * 100), compareAtCents: o.was ? BigInt(o.was * 100) : null, featured: !!o.featured, descriptionFr: o.desc ?? null, imageUrl: photoUrl(fr) };
       const existing = await prisma.product.findFirst({ where: { merchantId: m.id, nameFr: fr } });
       if (existing) await prisma.product.update({ where: { id: existing.id }, data });
       else await prisma.product.create({ data: { ...data, merchantId: m.id } });

@@ -142,8 +142,12 @@ export function Perks({ locale }: { locale: string }) {
 }
 
 export function ProductVisual({ p, size = 'md' }: { p: { emoji: string | null; imageUrl?: string | null; nameFr: string }; size?: 'md' | 'lg' }) {
-  const h = size === 'lg' ? 'h-72 text-9xl' : 'h-36 text-6xl';
-  if (p.imageUrl) return <img src={p.imageUrl} alt={p.nameFr} className={`${h} w-full rounded-xl object-cover`} />;
+  const h = size === 'lg' ? 'h-72 sm:h-96 text-9xl' : 'h-36 sm:h-44 text-6xl';
+  const [broken, setBroken] = useState(false);
+  if (p.imageUrl && !broken) {
+    const src = size === 'lg' ? p.imageUrl.replace('w=640&h=480', 'w=1200&h=900') : p.imageUrl;
+    return <img src={src} alt={p.nameFr} loading="lazy" decoding="async" onError={() => setBroken(true)} className={`${h} w-full rounded-xl bg-slate-100 object-cover`} />;
+  }
   return <div className={`${h} flex w-full items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-accent-400/20`} aria-hidden="true">{p.emoji ?? '🛒'}</div>;
 }
 

@@ -5,6 +5,7 @@ import { use, useEffect, useState } from 'react';
 import { ZONE_LABELS } from '@kheddar/shared';
 import { api } from '../../lib/api';
 import { pick, type MerchantRef, type Product } from '../../lib/shop';
+import { CATEGORY_PHOTOS, HERO_PHOTOS, photo } from '../../lib/photos';
 import { getShop } from '../../lib/shop-i18n';
 import { Perks, ProductGrid, SectionTitle, StoreLayout, useCategories } from '../../components/store';
 
@@ -36,9 +37,9 @@ export default function Home({ params }: { params: Promise<{ locale: string }> }
               <a href="#rayons" className="rounded-xl border border-white/30 px-6 py-3 font-semibold hover:bg-white/10">{t.seeCategories}</a>
             </div>
           </div>
-          <div className="hidden grid-cols-3 gap-3 text-6xl lg:grid" aria-hidden="true">
-            {['🍊', '🥕', '🍓', '🌿', '🧺', '🥩', '🐟', '🫒', '🥖'].map((e, i) => (
-              <div key={e} className={`flex aspect-square items-center justify-center rounded-3xl ${i % 2 ? 'bg-white/10' : 'bg-white/5'}`}>{e}</div>
+          <div className="hidden grid-cols-3 gap-3 lg:grid" aria-hidden="true">
+            {HERO_PHOTOS.map((id) => (
+              <img key={id} src={photo(id, 300, 300)} alt="" className="aspect-square w-full rounded-3xl bg-white/10 object-cover" />
             ))}
           </div>
         </div>
@@ -51,9 +52,10 @@ export default function Home({ params }: { params: Promise<{ locale: string }> }
           <SectionTitle title={t.ourCategories} locale={locale} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {cats.map((c) => (
-              <Link key={c.slug} href={`/${locale}/rayon/${c.slug}`} className="group flex items-center gap-3 rounded-2xl bg-brand-900 p-4 text-white transition hover:-translate-y-0.5 hover:bg-brand-800">
-                <span className="text-4xl">{c.emoji}</span>
-                <span><span className="block font-bold">{pick(locale, c.nameFr, c.nameAr)}</span><span className="text-xs text-white/70">{c._count?.products ?? 0} {t.products}</span></span>
+              <Link key={c.slug} href={`/${locale}/rayon/${c.slug}`} className="group relative flex h-36 items-end overflow-hidden rounded-2xl bg-brand-900 p-4 text-white transition hover:-translate-y-0.5">
+                {CATEGORY_PHOTOS[c.slug] && <img src={photo(CATEGORY_PHOTOS[c.slug], 480, 360)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />}
+                <span className="absolute inset-0 bg-gradient-to-t from-brand-950/90 via-brand-950/30 to-transparent" />
+                <span className="relative"><span className="block font-bold">{pick(locale, c.nameFr, c.nameAr)}</span><span className="text-xs text-white/80">{c._count?.products ?? 0} {t.products}</span></span>
               </Link>
             ))}
           </div>
