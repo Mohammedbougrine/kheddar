@@ -149,4 +149,66 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     const me2 = await call('GET', '/auth/me', undefined, refreshed.body.accessToken);
     assert.equal(me2.body.merchantMemberships[0].merchant.active, false);
   });
+  test('commande complète : boutique -> local de Témara -> client, paiement à la livraison', async () => {
+    const prisma = app.get(PrismaService);
+    const cat = await prisma.category.upsert({ where: { slug: 'e2e-fruits' }, update: {}, create: { slug: 'e2e-fruits', nameFr: 'Fruits', nameAr: 'فواكه' } });
+    const [merchantPhone, hubPhone, courierPhone, customerPhone, otherPhone] = [rnd(), rnd(), rnd(), rnd(), rnd()];
+    const owner = await prisma.user.create({ data: { phone: merchantPhone, roles: ['MERCHANT'] } });
+    const m = await prisma.merchant.create({ data: { legalName: 'E2E', displayNameFr: 'Primeur E2E', zone: 'TEMARA', active: true, members: { create: { userId: owner.id } } } });
+    const other = await prisma.merchant.create({ data: { legalName: 'E2E2', displayNameFr: 'Autre', zone: 'RABAT', active: true } });
+    const otherProduct = await prisma.product.create({ data: { merchantId: other.id, nameFr: 'Pain', priceCents: 200n } });
+    await prisma.user.create({ data: { phone: hubPhone, roles: ['HUB'] } });
+    const cu = await prisma.user.create({ data: { phone: courierPhone, roles: ['COURIER'] } });
+    const courier = await prisma.courier.create({ data: { userId: cu.id, fleet: 'KHEDDAR', zone: 'TEMARA', active: true } });
+    const [mt, ht, ct, cust, otherCust] = [await login(merchantPhone), await login(hubPhone), await login(courierPhone), await login(customerPhone), await login(otherPhone)];
+
+    // Le commerçant crée son produit, visible au catalogue public.
+    const p = await call('POST', '/merchant/products', { nameFr: 'Oranges', unit: 'kg', priceCents: 800, categoryId: cat.id, compareAtCents: 1000 }, mt);
+    assert.equal(p.status, 201, JSON.stringify(p.body));
+    const list = await call('GET', '/products?category=e2e-fruits');
+    assert.ok(list.body.some((x: any) => x.id === p.body.id));
+    assert.equal((await call('GET', '/categories')).status, 200);
+
+    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client E2E', deliverySlot: '18:00-21:00' };
+    // Règles : mono-commerçant, minimum de commande.
+    assert.equal((await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 10 }, { productId: otherProduct.id, quantity: 1 }] }, cust)).body.code, 'MULTI_MERCHANT');
+    assert.equal((await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 1 }] }, cust)).body.code, 'MIN_ORDER');
+
+    const o = await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 10 }] }, cust);
+    assert.equal(o.status, 201, JSON.stringify(o.body));
+    assert.equal(o.body.subtotalCents, '8000');
+    assert.equal(o.body.deliveryFeeCents, '1500');
+    assert.equal(o.body.totalCents, '9500');
+    const id = o.body.id;
+    assert.equal((await call('GET', `/orders/${id}`, undefined, otherCust)).status, 404);
+
+    // Le commerçant ne peut pas sauter d'étape.
+    assert.equal((await call('POST', `/merchant/orders/${id}/status`, { to: 'IN_SHUTTLE' }, mt)).status, 409);
+    for (const to of ['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'IN_SHUTTLE']) {
+      const r = await call('POST', `/merchant/orders/${id}/status`, { to }, mt);
+      assert.equal(r.status, 201, `${to} ${JSON.stringify(r.body)}`);
+    }
+    // Le client ne peut plus annuler.
+    assert.equal((await call('POST', `/orders/${id}/cancel`, undefined, cust)).status, 409);
+    // Le local reçoit puis confie à un livreur KHEddAR.
+    assert.equal((await call('GET', '/hub/orders', undefined, mt)).status, 403);
+    assert.equal((await call('POST', `/hub/orders/${id}/receive`, undefined, ht)).body.status, 'AT_HUB');
+    assert.equal((await call('POST', `/hub/orders/${id}/assign`, { courierId: courier.id }, ht)).body.status, 'OUT_FOR_DELIVERY');
+    // Le livreur encaisse.
+    const mine = await call('GET', '/courier/deliveries', undefined, ct);
+    assert.ok(mine.body.some((x: any) => x.id === id));
+    const d = await call('POST', `/courier/deliveries/${id}/delivered`, { collectedCents: 9500 }, ct);
+    assert.equal(d.body.status, 'DELIVERED');
+    assert.equal(d.body.paymentStatus, 'COLLECTED');
+    // Remise des espèces au local.
+    assert.equal((await call('POST', `/hub/orders/${id}/reconcile`, undefined, ht)).body.paymentStatus, 'RECONCILED');
+    const final = await call('GET', `/orders/${id}`, undefined, cust);
+    assert.deepEqual(final.body.events.map((e: any) => e.toStatus).slice(0, 8), ['PENDING', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'IN_SHUTTLE', 'AT_HUB', 'OUT_FOR_DELIVERY', 'DELIVERED']);
+    const sum = await call('GET', '/merchant/summary', undefined, mt);
+    assert.equal(sum.body.deliveredCount, 1);
+
+    // Annulation client tant que la commande est en attente.
+    const o2 = await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 7 }] }, cust);
+    assert.equal((await call('POST', `/orders/${o2.body.id}/cancel`, undefined, cust)).body.status, 'CANCELLED');
+  });
 });

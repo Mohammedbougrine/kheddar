@@ -34,6 +34,13 @@ Créer un compte sur https://vercel.com avec **Continue with GitHub** (offre Hob
 ## Utilisation
 - Connexion : saisir le numéro ; le code s'affiche à l'écran (pas de SMS dans cette version).
 - Back-office : se connecter avec le numéro `SEED_ADMIN_PHONE`, puis scanner le lien de double authentification avec Google Authenticator ou Authy.
+- Boutique : choisir des produits, panier (un seul commerçant par commande), commande avec créneau, paiement à la livraison, suivi.
+- Comptes de démonstration (créés automatiquement hors production, aussi listés sur la page de connexion) :
+  - `0600000001` Marché Frais Témara, `0600000004` Boucherie Al Baraka, `0600000005` Épicerie Fine Salé (espace commerçant `/fr/marchand`)
+  - `0600000002` opérateur du local de Témara (`/fr/local`) : réception des navettes, attribution au livreur, caisse
+  - `0600000003` et `0600000006` livreurs KHEddAR (`/fr/livreur`)
+  - client : n'importe quel autre numéro
+- Parcours complet : client commande → commerçant accepte, prépare, remet à la navette → local réceptionne et confie au livreur → livreur livre et encaisse → local rapproche les espèces.
 - Chaque fusion sur `main` redéploie automatiquement les trois projets.
 
 ## Limites
