@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, use, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ZONE_LABELS } from '@kheddar/shared';
 import { api } from '../../../../lib/api';
@@ -14,9 +15,15 @@ function Detail({ locale, id }: { locale: string; id: string }) {
   const fresh = useSearchParams().get('nouvelle');
   const [o, setO] = useState<OrderView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => api<OrderView>(`/orders/${id}`).then(setO).catch((e) => setError(e.message)), [id]);
-  useEffect(() => { load(); const i = setInterval(load, 20000); return () => clearInterval(i); }, [load]);
-  if (!o) return <div className="mx-auto max-w-5xl p-6"><ErrorText error={error} /></div>;
+  const [signedOut, setSignedOut] = useState(false);
+  const load = useCallback(() => api<OrderView>(`/orders/${id}`)
+    .then((x) => { setO(x); setError(null); setSignedOut(false); })
+    .catch((e) => { setError(e.message); if (e.status === 401) setSignedOut(true); }), [id]);
+  const done = !!o && ['DELIVERED', 'UNDELIVERED', 'REJECTED', 'CANCELLED'].includes(o.status);
+  // Actualisation toutes les 20 s tant que la commande est en cours (et que l'on est connecté).
+  useEffect(() => { load(); if (done || signedOut) return; const i = setInterval(load, 20000); return () => clearInterval(i); }, [load, done, signedOut]);
+  const relogin = signedOut && <Link href={`/${locale}/login?next=/${locale}/commandes/${id}`} className="mt-2 inline-block font-semibold text-brand-700 underline">{locale === 'ar' ? 'تسجيل الدخول' : 'Se reconnecter'}</Link>;
+  if (!o) return <div className="mx-auto max-w-5xl p-6"><ErrorText error={error} />{relogin}</div>;
   const L = locale === 'ar' ? 'ar' : 'fr';
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
@@ -53,7 +60,7 @@ function Detail({ locale, id }: { locale: string; id: string }) {
           </dl>
           <p className="rounded-xl bg-brand-50 p-3">💵 {PAYMENT_STATUS[o.paymentStatus]?.[L]}</p>
           {o.status === 'PENDING' && <Button variant="secondary" className="w-full" onClick={async () => { if (window.confirm(t.cancelConfirm)) { try { setO(await api<OrderView>(`/orders/${o.id}/cancel`, { method: 'POST' })); } catch (e) { setError((e as Error).message); } } }}>{t.cancelOrder}</Button>}
-          <ErrorText error={error} />
+          <ErrorText error={error} />{relogin}
         </aside>
       </div>
     </div>
