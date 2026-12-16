@@ -12,7 +12,7 @@ import { Button, Card, ErrorText, Field } from '../../../components/ui';
 import { OrderBadge } from '../../../components/store';
 import { IconBag, IconBox, IconDashboard, IconFolder } from '../../../components/icons';
 
-type Summary = { byStatus: Record<string, number>; deliveredCount: number; deliveredSubtotalCents: string; ordersToday: number; products: number };
+type Summary = { merchant: { id: string; displayNameFr: string; displayNameAr: string | null; zone: string }; byStatus: Record<string, number>; deliveredCount: number; deliveredSubtotalCents: string; ordersToday: number; products: number };
 
 /** Action suivante proposée au commerçant selon le statut. */
 const NEXT: Record<string, { to: string; key: keyof ShopDict; variant: 'accent' | 'primary' | 'danger' | 'secondary' }[]> = {
@@ -167,6 +167,7 @@ function MerchantSpace({ locale }: { locale: string }) {
   const title = tab === 'orders' ? t.orders : tab === 'products' ? t.catalog : t.merchantSpace;
   return (
     <Shell locale={locale} title={title} nav={nav}>
+      {s?.merchant && <p className="mb-4 rounded-xl bg-brand-50 px-4 py-2 text-sm text-brand-950">🏪 {t.shopOf} : <b>{pick(locale, s.merchant.displayNameFr, s.merchant.displayNameAr)}</b></p>}
       {error ? <Card><p>{error}</p><Link href={`/${locale}/partner?kind=MERCHANT`} className="mt-3 inline-block font-semibold text-brand-700 underline">{t.myFile}</Link></Card>
         : tab === 'orders' ? <Orders locale={locale} t={t} onChange={load} /> : tab === 'products' ? <Products locale={locale} t={t} /> : <Dashboard locale={locale} t={t} s={s} />}
     </Shell>

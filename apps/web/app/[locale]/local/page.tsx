@@ -29,6 +29,8 @@ function Hub({ locale }: { locale: string }) {
   }
   const by = (s: string) => orders?.filter((o) => o.status === s) ?? [];
   const cash = orders?.filter((o) => o.paymentStatus === 'COLLECTED') ?? [];
+  const atMerchant = orders?.filter((o) => ['PENDING', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP'].includes(o.status)) ?? [];
+  const done = orders?.filter((o) => ['DELIVERED', 'UNDELIVERED', 'REJECTED', 'CANCELLED'].includes(o.status) && o.paymentStatus !== 'COLLECTED').reverse() ?? [];
   const L = locale === 'ar' ? 'ar' : 'fr';
 
   const row = (o: OrderView, actions?: React.ReactNode) => (
@@ -44,10 +46,14 @@ function Hub({ locale }: { locale: string }) {
     <div className="space-y-8">
       <ErrorText error={error} />
       <section>
+        <h2 className="mb-3 text-lg font-bold text-brand-950">{t.atMerchant} ({atMerchant.length})</h2>
+        <div className="grid gap-3 lg:grid-cols-2">{atMerchant.map((o) => row(o))}</div>
+        {!atMerchant.length && <p className="text-sm text-slate-500">{t.nothing}</p>}
+      </section>
+      <section>
         <h2 className="mb-3 text-lg font-bold text-brand-950">{t.toReceive} ({by('IN_SHUTTLE').length})</h2>
         <div className="grid gap-3 lg:grid-cols-2">{by('IN_SHUTTLE').map((o) => row(o, <Button variant="accent" onClick={() => act(`/hub/orders/${o.id}/receive`)}>{t.receive}</Button>))}</div>
         {!by('IN_SHUTTLE').length && <p className="text-sm text-slate-500">{t.nothing}</p>}
-        {by('READY_FOR_PICKUP').length > 0 && <p className="mt-2 text-sm text-slate-500">{t.waitingShuttle} : {by('READY_FOR_PICKUP').map((o) => o.number).join(', ')}</p>}
       </section>
       <section>
         <h2 className="mb-3 text-lg font-bold text-brand-950">{t.atHub} ({by('AT_HUB').length})</h2>
@@ -80,6 +86,12 @@ function Hub({ locale }: { locale: string }) {
         </div>
         {!cash.length && <p className="text-sm text-slate-500">{t.nothing}</p>}
       </section>
+      {done.length > 0 && (
+        <section>
+          <h2 className="mb-3 text-lg font-bold text-brand-950">{t.recentDone} ({done.length})</h2>
+          <div className="grid gap-3 lg:grid-cols-2">{done.map((o) => row(o))}</div>
+        </section>
+      )}
     </div>
   );
 }

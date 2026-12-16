@@ -101,13 +101,15 @@ export class OrdersService {
 
   async merchantSummary(user: AuthUser) {
     const merchantId = await this.merchantId(user);
-    const [byStatus, delivered, today, products] = await Promise.all([
+    const [merchant, byStatus, delivered, today, products] = await Promise.all([
+      this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, select: { id: true, displayNameFr: true, displayNameAr: true, zone: true } }),
       this.prisma.order.groupBy({ by: ['status'], where: { merchantId }, _count: true }),
       this.prisma.order.aggregate({ where: { merchantId, status: 'DELIVERED' }, _sum: { subtotalCents: true }, _count: true }),
       this.prisma.order.count({ where: { merchantId, createdAt: { gte: new Date(new Date().setHours(0, 0, 0, 0)) } } }),
       this.prisma.product.count({ where: { merchantId } }),
     ]);
     return {
+      merchant,
       byStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count])),
       deliveredCount: delivered._count,
       deliveredSubtotalCents: delivered._sum.subtotalCents ?? 0n,
@@ -128,7 +130,13 @@ export class OrdersService {
   // ---- Local de Témara ----
   hubOrders() {
     return this.prisma.order.findMany({
-      where: { OR: [{ status: { in: ['READY_FOR_PICKUP', 'IN_SHUTTLE', 'AT_HUB', 'OUT_FOR_DELIVERY'] } }, { paymentStatus: 'COLLECTED' }] },
+      // Vue opérations : toutes les commandes en cours (y compris chez le commerçant), les encaissements à rapprocher
+      // et les commandes terminées des dernières 48 h.
+      where: { OR: [
+        { status: { in: ['PENDING', 'ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'IN_SHUTTLE', 'AT_HUB', 'OUT_FOR_DELIVERY'] } },
+        { paymentStatus: 'COLLECTED' },
+        { updatedAt: { gte: new Date(Date.now() - 48 * 3600_000) } },
+      ] },
       select: ORDER_VIEW, orderBy: { createdAt: 'asc' }, take: 300,
     });
   }
