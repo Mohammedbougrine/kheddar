@@ -166,7 +166,7 @@ function MerchantSpace({ locale }: { locale: string }) {
   ];
   const title = tab === 'orders' ? t.orders : tab === 'products' ? t.catalog : t.merchantSpace;
   return (
-    <Shell locale={locale} title={title} nav={nav}>
+    <Shell locale={locale} roles={['MERCHANT']} title={title} nav={nav}>
       {s?.merchant && <p className="mb-4 rounded-xl bg-brand-50 px-4 py-2 text-sm text-brand-950">🏪 {t.shopOf} : <b>{pick(locale, s.merchant.displayNameFr, s.merchant.displayNameAr)}</b></p>}
       {error ? <Card><p>{error}</p><Link href={`/${locale}/partner?kind=MERCHANT`} className="mt-3 inline-block font-semibold text-brand-700 underline">{t.myFile}</Link></Card>
         : tab === 'orders' ? <Orders locale={locale} t={t} onChange={load} /> : tab === 'products' ? <Products locale={locale} t={t} /> : <Dashboard locale={locale} t={t} s={s} />}
