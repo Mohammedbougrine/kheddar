@@ -143,7 +143,8 @@ const DEMO: { id: string; owner: string; legalName: string; fr: string; ar: stri
 ];
 
 async function user(phone: string, fullName: string, roles: ('CUSTOMER' | 'MERCHANT' | 'COURIER' | 'ADMIN' | 'HUB')[]) {
-  return prisma.user.upsert({ where: { phone }, update: { fullName, roles: { set: roles } }, create: { phone, fullName, roles } });
+  // Compte existant laissé tel quel : le seed tourne à chaque déploiement et annulerait sinon les changements du back-office.
+  return prisma.user.upsert({ where: { phone }, update: {}, create: { phone, fullName, roles } });
 }
 
 async function demo() {
@@ -152,7 +153,7 @@ async function demo() {
     const owner = await user(m.owner, `Gérant ${m.fr}`, ['CUSTOMER', 'MERCHANT']);
     await prisma.merchant.upsert({
       where: { id: m.id },
-      update: { displayNameFr: m.fr, displayNameAr: m.ar, active: true },
+      update: { displayNameFr: m.fr, displayNameAr: m.ar }, // jamais « active » : le seed ne réactive pas une boutique désactivée
       create: { id: m.id, legalName: m.legalName, displayNameFr: m.fr, displayNameAr: m.ar, zone: m.zone, active: true },
     });
     await prisma.merchantMember.upsert({ where: { userId_merchantId: { userId: owner.id, merchantId: m.id } }, update: {}, create: { userId: owner.id, merchantId: m.id } });
@@ -160,14 +161,16 @@ async function demo() {
     for (const [cat, fr, ar, unit, emoji, price, o = {}] of m.products) {
       const data = { categoryId: cats[cat], nameFr: fr, nameAr: ar, unit, emoji, priceCents: BigInt(price * 100), compareAtCents: o.was ? BigInt(o.was * 100) : null, featured: !!o.featured, descriptionFr: o.desc ?? null, imageUrl: photoUrl(fr) };
       const existing = await prisma.product.findFirst({ where: { merchantId: m.id, nameFr: fr } });
-      if (existing) await prisma.product.update({ where: { id: existing.id }, data });
+      // Le seed tourne à chaque déploiement : ne jamais écraser un prix modifié depuis l'interface.
+      const { priceCents: _price, compareAtCents: _was, ...keepPrice } = data;
+      if (existing) await prisma.product.update({ where: { id: existing.id }, data: keepPrice });
       else await prisma.product.create({ data: { ...data, merchantId: m.id } });
     }
   }
   await user('+212600000002', 'Opérateur local Témara', ['CUSTOMER', 'HUB']);
   for (const [phone, name, zone] of [['+212600000003', 'Youssef (livreur KHEddAR)', 'TEMARA'], ['+212600000006', 'Hamza (livreur KHEddAR)', 'RABAT']] as const) {
     const u = await user(phone, name, ['CUSTOMER', 'COURIER']);
-    await prisma.courier.upsert({ where: { userId: u.id }, update: { active: true, fleet: 'KHEDDAR' }, create: { userId: u.id, fleet: 'KHEDDAR', zone, vehicle: 'Moto', active: true } });
+    await prisma.courier.upsert({ where: { userId: u.id }, update: {}, create: { userId: u.id, fleet: 'KHEDDAR', zone, vehicle: 'Moto', active: true } });
   }
   console.log('Démo : commerçants +212600000001/4/5, local +212600000002, livreurs +212600000003/6');
 }

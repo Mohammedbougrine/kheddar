@@ -8,6 +8,7 @@ import { randomInt } from 'node:crypto';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
+import { AuthService } from '../src/modules/auth/auth.service';
 import { SMS_PROVIDER, type SmsProvider } from '../src/modules/auth/sms.provider';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { StorageService, type ObjectInfo } from '../src/common/storage/storage.service';
@@ -210,5 +211,140 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     // Annulation client tant que la commande est en attente.
     const o2 = await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 7 }] }, cust);
     assert.equal((await call('POST', `/orders/${o2.body.id}/cancel`, undefined, cust)).body.status, 'CANCELLED');
+  });
+
+  test('prix : modification, historique, lot, back-office, commandes passées inchangées', async () => {
+    const prisma = app.get(PrismaService);
+    const [merchantPhone, adminPhone, customerPhone] = [rnd(), rnd(), rnd()];
+    const owner = await prisma.user.create({ data: { phone: merchantPhone, roles: ['MERCHANT'] } });
+    const m = await prisma.merchant.create({ data: { legalName: 'Prix', displayNameFr: 'Primeur Prix', zone: 'RABAT', active: true, members: { create: { userId: owner.id } } } });
+    const other = await prisma.merchant.create({ data: { legalName: 'Prix 2', displayNameFr: 'Autre Prix', zone: 'RABAT', active: true } });
+    const foreign = await prisma.product.create({ data: { merchantId: other.id, nameFr: 'Pain', priceCents: 200n } });
+    await prisma.user.create({ data: { phone: adminPhone, roles: ['ADMIN'] } });
+    const [mt, at0, cust] = [await login(merchantPhone), await login(adminPhone), await login(customerPhone)];
+    const { secret } = (await call('POST', '/auth/totp/setup', undefined, at0)).body;
+    const at = (await call('POST', '/auth/totp/enable', { code: hotp(secret, currentStep()) }, at0)).body.accessToken;
+
+    const p = (await call('POST', '/merchant/products', { nameFr: 'Pommes', unit: 'kg', priceCents: 1000, compareAtCents: 1200 }, mt)).body;
+    const url = `/merchant/products/${p.id}`;
+    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client Prix' };
+    const o = await call('POST', '/orders', { ...order, items: [{ productId: p.id, quantity: 10, unitPriceCents: 1000 }] }, cust);
+    assert.equal(o.status, 201, JSON.stringify(o.body));
+
+    // Prix barré incohérent refusé ; une hausse au-delà du prix barré le retire.
+    assert.equal((await call('PATCH', url, { priceCents: 1100, compareAtCents: 1100 }, mt)).body.code, 'COMPARE_AT_TOO_LOW');
+    const up = await call('PATCH', url, { priceCents: 1300 }, mt);
+    assert.equal(up.body.priceCents, '1300');
+    assert.equal(up.body.compareAtCents, null);
+    // Une modification sans changement de prix n'est pas journalisée.
+    await call('PATCH', url, { priceCents: 1300, nameFr: 'Pommes rouges' }, mt);
+
+    // La commande passée garde son prix ; un panier à l'ancien prix est refusé avec le nouveau prix.
+    const old = (await call('GET', `/orders/${o.body.id}`, undefined, cust)).body;
+    assert.equal(old.items[0].unitPriceCents, '1000');
+    assert.equal(old.subtotalCents, '10000');
+    const stale = await call('POST', '/orders', { ...order, items: [{ productId: p.id, quantity: 10, unitPriceCents: 1000 }] }, cust);
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.code, 'PRICE_CHANGED');
+    assert.deepEqual(stale.body.prices, [{ productId: p.id, priceCents: 1300 }]);
+
+    // Lot : arrondi à 10 centimes, tout ou rien, jamais le produit d'un autre commerçant.
+    assert.equal((await call('POST', '/merchant/prices/bulk', { productIds: [p.id, foreign.id], percent: 10 }, mt)).status, 404);
+    assert.equal((await call('POST', '/merchant/prices/bulk', { productIds: [p.id], percent: 0 }, mt)).status, 400);
+    assert.equal((await call('POST', '/merchant/prices/bulk', { productIds: [p.id], percent: -5 }, mt)).body.updated, 1);
+    assert.equal((await call('GET', `/products/${p.id}`)).body.priceCents, '1240'); // 12,35 -> 12,40
+
+    // Back-office : 2FA + motif obligatoires.
+    assert.equal((await call('GET', '/admin/products', undefined, mt)).status, 403);
+    assert.equal((await call('PATCH', `/admin/products/${p.id}/price`, { priceCents: 1500, note: 'Erreur' }, at0)).status, 403);
+    assert.equal((await call('PATCH', `/admin/products/${p.id}/price`, { priceCents: 1500 }, at)).status, 400);
+    assert.equal((await call('POST', '/admin/prices/bulk', { productIds: [p.id], percent: 10 }, at)).status, 400);
+    assert.equal((await call('PATCH', `/admin/products/${p.id}/price`, { priceCents: 1500, note: 'Erreur de saisie' }, at)).body.priceCents, '1500');
+    assert.equal((await call('POST', '/admin/prices/bulk', { productIds: [p.id, foreign.id], percent: 10, note: 'Hausse du marché' }, at)).body.updated, 2);
+    // Sous le minimum pour un seul produit : rien ne change.
+    assert.equal((await call('POST', '/admin/prices/bulk', { productIds: [p.id, foreign.id], percent: -80, note: 'Trop bas' }, at)).body.code, 'PRICE_OUT_OF_RANGE');
+    const list = (await call('GET', `/admin/products?merchant=${m.id}&q=pommes`, undefined, at)).body;
+    assert.equal(list.total, 1);
+    assert.equal(list.items[0].priceCents, '1650');
+
+    const h = (await call('GET', `${url}/prices`, undefined, mt)).body;
+    assert.deepEqual(h.map((x: any) => [x.oldPriceCents, x.newPriceCents, x.actorRole, x.note]), [
+      ['1500', '1650', 'ADMIN', 'Hausse du marché'], ['1240', '1500', 'ADMIN', 'Erreur de saisie'], ['1300', '1240', 'MERCHANT', null],
+      ['1000', '1300', 'MERCHANT', null], [null, '1000', 'MERCHANT', null],
+    ]);
+    assert.equal((await call('GET', `/merchant/products/${foreign.id}/prices`, undefined, mt)).status, 404);
+  });
+
+  test('gestion des comptes : recherche, rôles, suspension', async () => {
+    const prisma = app.get(PrismaService);
+    const [adminPhone, hubPhone, ownerPhone, courierPhone] = [rnd(), rnd(), rnd(), rnd()];
+    const admin = await prisma.user.create({ data: { phone: adminPhone, fullName: 'Admin comptes', roles: ['ADMIN'], totpEnabledAt: new Date() } });
+    const adminToken = await app.get(AuthService).sign(admin, true);
+    const hubToken = await login(hubPhone);
+    const hub = await prisma.user.update({ where: { phone: hubPhone }, data: { fullName: `Salma ${hubPhone}` } });
+
+    // Réservé à l'administrateur validé par TOTP.
+    assert.equal((await call('GET', '/admin/users', undefined, hubToken)).status, 403);
+    assert.equal((await call('GET', '/admin/users', undefined, await app.get(AuthService).sign(admin))).body.code, 'MFA_REQUIRED');
+
+    // Recherche par numéro au format local, par nom, et filtres.
+    const find = async (qs: string) => (await call('GET', `/admin/users?${qs}`, undefined, adminToken)).body.items.map((u: any) => u.id);
+    const local = `0${hubPhone.slice(4, 7)} ${hubPhone.slice(7)}`;
+    assert.deepEqual(await find(`q=${encodeURIComponent(local)}`), [hub.id]);
+    assert.deepEqual(await find(`q=${encodeURIComponent(`salma ${hubPhone}`)}`), [hub.id]);
+    assert.deepEqual(await find(`q=${encodeURIComponent(local)}&role=HUB`), []);
+    assert.equal((await call('GET', '/admin/users?role=ROI', undefined, adminToken)).status, 400);
+
+    // Rôle donné puis retiré : effet immédiat avec le même jeton.
+    const role = (id: string, r: string, granted: boolean) => call('POST', `/admin/users/${id}/roles`, { role: r, granted }, adminToken);
+    assert.equal((await call('GET', '/hub/orders', undefined, hubToken)).status, 403);
+    assert.deepEqual((await role(hub.id, 'HUB', true)).body.roles, ['CUSTOMER', 'HUB']);
+    assert.equal((await call('GET', '/hub/orders', undefined, hubToken)).status, 200);
+    assert.equal((await role(hub.id, 'HUB', false)).status, 200);
+    assert.equal((await call('GET', '/hub/orders', undefined, hubToken)).status, 403);
+    // Commerçant et livreur : seulement par un dossier approuvé.
+    assert.equal((await role(hub.id, 'MERCHANT', true)).body.code, 'APPLICATION_REQUIRED');
+    assert.equal((await role(hub.id, 'CUSTOMER', false)).status, 400);
+    // Un administrateur ne peut pas se couper l'accès.
+    assert.equal((await role(admin.id, 'ADMIN', false)).body.code, 'SELF');
+    assert.equal((await call('POST', `/admin/users/${admin.id}/suspend`, { reason: 'x' }, adminToken)).body.code, 'SELF');
+
+    // Suspension du commerçant : motif obligatoire, accès coupé, boutique masquée, puis tout revient.
+    const owner = await prisma.user.create({ data: { phone: ownerPhone, roles: ['CUSTOMER', 'MERCHANT'] } });
+    const shop = await prisma.merchant.create({ data: { legalName: 'S', displayNameFr: `Boutique ${ownerPhone}`, zone: 'RABAT', active: true, members: { create: { userId: owner.id } } } });
+    const product = await prisma.product.create({ data: { merchantId: shop.id, nameFr: 'Miel', priceCents: 10000n } });
+    const ownerToken = await login(ownerPhone);
+    assert.deepEqual(await find(`q=${encodeURIComponent(`boutique ${ownerPhone}`)}`), [owner.id]);
+    assert.equal((await call('POST', `/admin/users/${owner.id}/suspend`, { reason: '  ' }, adminToken)).status, 400);
+    assert.ok((await call('POST', `/admin/users/${owner.id}/suspend`, { reason: 'Impayés' }, adminToken)).body.suspendedAt);
+    assert.equal((await call('GET', '/auth/me', undefined, ownerToken)).body.code, 'ACCOUNT_SUSPENDED');
+    assert.equal((await call('GET', `/products/${product.id}`)).status, 404);
+    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client', deliverySlot: '18:00-21:00', items: [{ productId: product.id, quantity: 1 }] };
+    assert.equal((await call('POST', '/orders', order, hubToken)).body.code, 'PRODUCT_UNAVAILABLE');
+    assert.ok((await find('status=suspended')).includes(owner.id));
+    await prisma.otpChallenge.deleteMany({ where: { phone: ownerPhone } });
+    await call('POST', '/auth/otp/request', { phone: ownerPhone });
+    assert.equal((await call('POST', '/auth/otp/verify', { phone: ownerPhone, code: sms.last.get(ownerPhone) })).body.code, 'ACCOUNT_SUSPENDED');
+    const back = await call('POST', `/admin/users/${owner.id}/reactivate`, undefined, adminToken);
+    assert.deepEqual(back.body.events.map((e: any) => [e.action, e.note, e.actor.phone]), [['REACTIVATED', null, adminPhone], ['SUSPENDED', 'Impayés', adminPhone]]);
+    assert.equal((await call('GET', '/auth/me', undefined, ownerToken)).status, 200);
+    assert.equal((await call('GET', `/products/${product.id}`)).status, 200);
+
+    // Livreur suspendu : n'est plus proposé au local.
+    const cu = await prisma.user.create({ data: { phone: courierPhone, roles: ['COURIER'] } });
+    const courier = await prisma.courier.create({ data: { userId: cu.id, fleet: 'KHEDDAR', zone: 'RABAT', active: true } });
+    const offered = async () => (await call('GET', '/hub/couriers', undefined, adminToken)).body.some((c: any) => c.id === courier.id);
+    assert.equal(await offered(), true);
+    await call('POST', `/admin/users/${cu.id}/suspend`, { reason: 'Absence' }, adminToken);
+    assert.equal(await offered(), false);
+  });
+
+  test('deux administrateurs ne peuvent pas se retirer l’accès mutuellement', async () => {
+    const prisma = app.get(PrismaService);
+    const [a, b] = await Promise.all([rnd(), rnd()].map((phone) => prisma.user.create({ data: { phone, roles: ['ADMIN'], totpEnabledAt: new Date() } })));
+    const [ta, tb] = await Promise.all([a, b].map((u) => app.get(AuthService).sign(u, true)));
+    const revoke = { role: 'ADMIN', granted: false };
+    const results = await Promise.all([call('POST', `/admin/users/${b.id}/roles`, revoke, ta), call('POST', `/admin/users/${a.id}/roles`, revoke, tb)]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 403]);
   });
 });

@@ -3,8 +3,8 @@
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DELIVERY_SLOTS, ZONES, ZONE_LABELS, type Zone } from '@kheddar/shared';
-import { api, session } from '../../../lib/api';
-import { cartSubtotal, clearCart, fee, mad, pick, readCart, useCart, useZone, type OrderView } from '../../../lib/shop';
+import { api, ApiError, session } from '../../../lib/api';
+import { cartSubtotal, clearCart, fee, mad, pick, readCart, updateCartPrices, useCart, useZone, type OrderView } from '../../../lib/shop';
 import { getShop } from '../../../lib/shop-i18n';
 import { StoreLayout } from '../../../components/store';
 import { Button, ErrorText, Field } from '../../../components/ui';
@@ -38,10 +38,17 @@ export default function CheckoutPage({ params }: { params: Promise<{ locale: str
     setBusy(true); setError(null);
     try {
       localStorage.setItem(NAME_KEY, JSON.stringify({ customerName: form.customerName, addressLine: form.addressLine }));
-      const o = await api<OrderView>('/orders', { body: { ...form, note: form.note || undefined, zone, items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })) } });
+      const o = await api<OrderView>('/orders', { body: { ...form, note: form.note || undefined, zone, items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceCents: l.priceCents })) } });
       clearCart();
       router.replace(`/${locale}/commandes/${o.id}?nouvelle=1`);
-    } catch (err) { setError((err as Error).message); setBusy(false); }
+    } catch (err) {
+      if (err instanceof ApiError && err.body?.code === 'PRICE_CHANGED') {
+        const names = cart.lines.filter((l) => err.body.prices.some((p: { productId: string }) => p.productId === l.productId)).map((l) => pick(locale, l.name, l.nameAr));
+        updateCartPrices(err.body.prices);
+        setError(t.priceChanged(names.join(', ')));
+      } else setError((err as Error).message);
+      setBusy(false);
+    }
   }
 
   return (

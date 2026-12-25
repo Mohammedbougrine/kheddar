@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { CurrentUser, Public, Roles } from '../../common/auth/decorators';
 import type { AuthUser } from '../../common/auth/auth.types';
 import { CatalogService } from './catalog.service';
-import { ProductDto, ProductPatchDto } from './catalog.dto';
+import { AdminBulkPriceDto, AdminPriceDto, BulkPriceDto, ProductDto, ProductPatchDto } from './catalog.dto';
 
 @Controller()
 export class CatalogController {
@@ -31,4 +31,28 @@ export class CatalogController {
 
   @Roles('MERCHANT') @Patch('merchant/products/:id')
   update(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: ProductPatchDto) { return this.svc.update(user, id, body); }
+
+  @Roles('MERCHANT') @Get('merchant/products/:id/prices')
+  myPriceHistory(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) { return this.svc.myPriceHistory(user, id); }
+
+  @Roles('MERCHANT') @Post('merchant/prices/bulk')
+  bulk(@CurrentUser() user: AuthUser, @Body() body: BulkPriceDto) { return this.svc.bulkPrices(user, body); }
+
+  /** Back-office : prix de tous les commerçants. */
+  @Roles('ADMIN') @Get('admin/products')
+  adminProducts(@Query('q') search?: string, @Query('merchant') merchant?: string, @Query('page') page?: string) {
+    return this.svc.adminProducts({ search, merchant, page: Math.max(1, Math.trunc(Number(page)) || 1) });
+  }
+
+  @Roles('ADMIN') @Get('admin/merchants')
+  adminMerchants() { return this.svc.adminMerchants(); }
+
+  @Roles('ADMIN') @Patch('admin/products/:id/price')
+  adminPrice(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: AdminPriceDto) { return this.svc.adminPrice(user, id, body); }
+
+  @Roles('ADMIN') @Get('admin/products/:id/prices')
+  adminPriceHistory(@Param('id', ParseUUIDPipe) id: string) { return this.svc.priceHistory(id); }
+
+  @Roles('ADMIN') @Post('admin/prices/bulk')
+  adminBulk(@CurrentUser() user: AuthUser, @Body() body: AdminBulkPriceDto) { return this.svc.adminBulkPrices(user, body); }
 }
