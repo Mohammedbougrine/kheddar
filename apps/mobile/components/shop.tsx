@@ -1,11 +1,12 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { FREE_DELIVERY_FROM_CENTS, ZONES, ZONE_LABELS, deliveryFeeCents, type Zone } from '@kheddar/shared';
+import { CATEGORY_PHOTOS, FREE_DELIVERY_FROM_CENTS, ZONES, ZONE_LABELS, deliveryFeeCents, photo, type Zone } from '@kheddar/shared';
 import { useI18n } from '../lib/i18n';
 import { ORDER_STATUS } from '../lib/shop-i18n';
-import { cartSubtotal, discount, errorMessage, mad, pick, useShop, type Product } from '../lib/shop';
+import { cartSubtotal, discount, errorMessage, mad, pick, useShop, type Category, type Product } from '../lib/shop';
 import { Icon } from './icons';
 import { Button, Chips, Row, T, colors } from './ui';
 
@@ -34,16 +35,43 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry: () => vo
   );
 }
 
-/** Photo du produit, ou emoji si elle manque ou ne se charge pas. */
-export function ProductImage({ p, height, radius = 14 }: { p: { emoji: string | null; imageUrl: string | null }; height: number; radius?: number }) {
+/** Photo du produit, ou pictogramme neutre si elle manque ou ne se charge pas. */
+export function ProductImage({ p, height, radius = 14 }: { p: { imageUrl: string | null }; height: number; radius?: number }) {
   const [broken, setBroken] = useState<string | null>(null);
   if (p.imageUrl && broken !== p.imageUrl) {
     return <Image source={{ uri: p.imageUrl }} onError={() => setBroken(p.imageUrl)} resizeMode="cover" accessible={false} style={{ width: '100%', height, borderRadius: radius, backgroundColor: '#e2ebe5' }} />;
   }
   return (
     <View style={{ width: '100%', height, borderRadius: radius, backgroundColor: '#e8f3ec', alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontSize: height * 0.45 }}>{p.emoji ?? '🛒'}</Text>
+      <Icon name="cart" size={Math.min(56, height * 0.4)} color="#8fb8a0" />
     </View>
+  );
+}
+
+/** Rayon : photo pleine tuile, nom en blanc sur un dégradé vert (comme sur le site). */
+export function CategoryTile({ c, width, height }: { c: Category; width: number; height: number }) {
+  const { s, lang } = useI18n();
+  const router = useRouter();
+  const id = CATEGORY_PHOTOS[c.slug];
+  const shade = `ombre-${c.slug}-${height}`;
+  return (
+    <Pressable testID="category-tile" accessibilityRole="link" onPress={() => router.push(`/rayon/${c.slug}`)}
+      style={({ pressed }) => ({ width, height, borderRadius: 18, overflow: 'hidden', backgroundColor: colors.brand, justifyContent: 'flex-end', opacity: pressed ? 0.85 : 1 })}>
+      {id && <Image source={{ uri: photo(id, 800, 600) }} resizeMode="cover" accessible={false} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />}
+      <Svg width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0 }}>
+        <Defs>
+          <LinearGradient id={shade} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0.25" stopColor="#022a19" stopOpacity={0} />
+            <Stop offset="1" stopColor="#022a19" stopOpacity={0.92} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${shade})`} />
+      </Svg>
+      <View style={{ padding: 12 }}>
+        <T style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>{pick(lang, c.nameFr, c.nameAr)}</T>
+        <T style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>{c._count?.products ?? 0} {s.products}</T>
+      </View>
+    </Pressable>
   );
 }
 
@@ -82,7 +110,7 @@ export function ProductCard({ p, width }: { p: Product; width: number }) {
   return (
     <View testID="product-card" style={{ width, backgroundColor: '#fff', borderRadius: 18, padding: 10, gap: 8 }}>
       <Pressable accessibilityRole="link" onPress={() => router.push(`/produit/${p.id}`)} style={{ gap: 6, flexGrow: 1 }}>
-        <ProductImage p={p} height={110} />
+        <ProductImage p={p} height={130} />
         {off > 0 && <Text style={{ position: 'absolute', top: 6, [rtl ? 'right' : 'left']: 6, backgroundColor: '#dc2626', color: '#fff', fontSize: 12, fontWeight: '700', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' }}>-{off}%</Text>}
         <T style={{ fontWeight: '600', fontSize: 15 }}>{pick(lang, p.nameFr, p.nameAr)}</T>
         <T muted style={{ fontSize: 12 }}>{p.unit} · {pick(lang, p.merchant.displayNameFr, p.merchant.displayNameAr)}</T>

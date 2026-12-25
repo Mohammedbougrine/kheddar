@@ -52,7 +52,7 @@ const PHOTOS: Record<string, string> = {
   'Blanc de dinde': '1604503468506-a8da13d82791',
   'Merguez maison': '1607623814075-e51df1bdc82f',
   'Sardines': '1655303717487-1a741e38fe3c',
-  'Daurade royale': '1510130387422-82bed34b37e9',
+  'Daurade royale': '1793630616708-4c82b6880678',
   'Crevettes': '1548587468-971ebe4c8c3b',
   'Filet de merlan': '1633244092661-4519a1ffc67e',
   'Huile d’olive extra vierge': '1474979266404-7eaacbcd87c5',

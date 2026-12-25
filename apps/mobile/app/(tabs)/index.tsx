@@ -1,16 +1,19 @@
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ZONE_LABELS } from '@kheddar/shared';
+import { ZONE_LABELS, photo } from '@kheddar/shared';
 import { useI18n } from '../../lib/i18n';
 import { pick, type Category, type MerchantRef, type Product } from '../../lib/shop';
 import { useLoad } from '../../lib/use-load';
 import { Icon } from '../../components/icons';
 import { Logo } from '../../components/logo';
-import { Card, ErrorBox, Loading, ProductWrap, Title, ZonePicker } from '../../components/shop';
+import { Card, CategoryTile, ErrorBox, Loading, ProductWrap, Title, ZonePicker, useGrid } from '../../components/shop';
 import { Row, T, colors } from '../../components/ui';
 
+const HERO_PHOTO = '1635774855717-0aec182f92cc'; // panier de légumes
+
 export default function Home() {
+  const { cardWidth } = useGrid();
   const { s, lang, setLang } = useI18n();
   const router = useRouter();
   const cats = useLoad<Category[]>('/categories');
@@ -40,7 +43,8 @@ export default function Home() {
       </View>
       <ScrollView style={{ backgroundColor: colors.soft }} contentContainerStyle={{ padding: 16, gap: 22 }}
         refreshControl={<RefreshControl refreshing={all.some((x) => x.loading && x.data)} onRefresh={reload} tintColor={colors.primary} />}>
-        <View style={{ backgroundColor: colors.brand, borderRadius: 20, padding: 18, gap: 8 }}>
+        <View style={{ backgroundColor: colors.brand, borderRadius: 20, overflow: 'hidden', padding: 18, paddingVertical: 26, gap: 8 }}>
+          <Image source={{ uri: photo(HERO_PHOTO, 1200, 700) }} resizeMode="cover" accessible={false} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.38 }} />
           <T style={{ color: '#fff', fontSize: 23, fontWeight: '800' }}>{s.heroTitle}</T>
           <T style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14 }}>{s.heroSub}</T>
           <T style={{ color: colors.accent, fontSize: 14, fontWeight: '600' }}>{s.perkFree} · {s.perkCod}</T>
@@ -56,12 +60,8 @@ export default function Home() {
         {!!cats.data?.length && (
           <View style={{ gap: 10 }}>
             <Title>{s.ourCategories}</Title>
-            <Row style={{ flexWrap: 'wrap' }}>
-              {cats.data.map((c) => (
-                <Pressable key={c.slug} accessibilityRole="link" onPress={() => router.push(`/rayon/${c.slug}`)} style={{ backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}>
-                  <T style={{ fontSize: 14 }}>{c.emoji} {pick(lang, c.nameFr, c.nameAr)}</T>
-                </Pressable>
-              ))}
+            <Row style={{ flexWrap: 'wrap', gap: 12 }}>
+              {cats.data.map((c) => <CategoryTile key={c.slug} c={c} width={cardWidth} height={104} />)}
             </Row>
           </View>
         )}
