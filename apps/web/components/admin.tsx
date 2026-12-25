@@ -1,0 +1,93 @@
+'use client';
+
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { api, session, token } from '../lib/api';
+import { getDict, type Dict } from '../app/dictionaries';
+import { Shell, type NavItem } from './shell';
+import { IconBag, IconBike, IconChart, IconDashboard, IconFolder, IconStore, IconUser } from './icons';
+import { Button, Card, ErrorText, Field } from './ui';
+
+/** Porte 2FA : configuration la première fois, puis code à chaque session. */
+function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ totpEnabled: boolean }>('/auth/me').then((u) => setEnabled(u.totpEnabled)).catch((e) => setError(e.message));
+  }, []);
+
+  async function submit() {
+    setError(null);
+    try {
+      const r = await api<{ accessToken: string }>(enabled ? '/auth/totp/verify' : '/auth/totp/enable', { body: { code } });
+      token.set(r.accessToken);
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  if (enabled === null) return <ErrorText error={error} />;
+  return (
+    <Card className="max-w-md space-y-4">
+      <h2 className="font-medium">{t.mfaTitle}</h2>
+      {!enabled && !setup && <Button onClick={() => api('/auth/totp/setup', { method: 'POST' }).then(setSetup).catch((e) => setError(e.message))}>{t.mfaTitle}</Button>}
+      {!enabled && setup && (
+        <div className="space-y-2 text-sm">
+          <p>{t.mfaSetup}</p>
+          <a className="break-all text-brand-700 underline" href={setup.otpauthUrl} dir="ltr">{setup.otpauthUrl}</a>
+          <p dir="ltr" className="font-mono">{setup.secret}</p>
+        </div>
+      )}
+      {(enabled || setup) && (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <Field label={t.mfaCode} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+          <Button disabled={code.length !== 6}>{t.verify}</Button>
+        </form>
+      )}
+      <ErrorText error={error} />
+    </Card>
+  );
+}
+
+export type AdminSection = 'applications' | 'users';
+
+function adminNav(locale: string, active: AdminSection): NavItem[] {
+  const t = getDict(locale);
+  return [
+    { label: t.dashboard, icon: <IconDashboard />, soon: true },
+    { label: t.applications, icon: <IconFolder />, href: `/${locale}/admin`, active: active === 'applications' },
+    { label: t.users, icon: <IconUser />, href: `/${locale}/admin/utilisateurs`, active: active === 'users' },
+    { label: t.merchants, icon: <IconStore />, soon: true },
+    { label: t.couriers, icon: <IconBike />, soon: true },
+    { label: t.orders, icon: <IconBag />, href: `/${locale}/local` },
+    { label: t.billing, icon: <IconChart />, soon: true },
+  ];
+}
+
+/** Contenu réservé à un administrateur dont la session est validée par TOTP. */
+function AdminGate({ locale, children }: { locale: string; children: ReactNode }) {
+  const t = getDict(locale);
+  const [state, setState] = useState<{ admin: boolean; mfa: boolean } | null>(null);
+  useEffect(() => {
+    const s = session();
+    setState({ admin: !!s?.roles.includes('ADMIN'), mfa: !!s?.mfa });
+  }, []);
+  if (!state) return null;
+  if (!state.admin) return <p>{t.notAdmin}</p>;
+  if (!state.mfa) return <MfaGate t={t} onDone={() => setState({ admin: true, mfa: true })} />;
+  return children;
+}
+
+/** Gabarit de toutes les pages du back-office : menu, contrôle du rôle et double authentification. */
+export function AdminSpace({ locale, active, title, children }: { locale: string; active: AdminSection; title: string; children: ReactNode }) {
+  return (
+    <Suspense>
+      <Shell locale={locale} title={title} nav={adminNav(locale, active)}>
+        <AdminGate locale={locale}>{children}</AdminGate>
+      </Shell>
+    </Suspense>
+  );
+}
