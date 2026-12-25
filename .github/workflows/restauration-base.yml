@@ -1,0 +1,56 @@
+# Restauration d'une sauvegarde dans une base vide. Appelé à la main depuis le dépôt privé
+# kheddar-sauvegardes. Voir docs/SAUVEGARDE-BASE.md.
+name: Restauration de la base
+
+on:
+  workflow_call:
+    inputs:
+      sauvegarde:
+        description: Nom de la sauvegarde, vide pour la plus récente
+        type: string
+        default: ''
+    secrets:
+      RESTORE_DATABASE_URL: { required: true }
+      BACKUP_PASSPHRASE: { required: true }
+
+permissions:
+  contents: read
+  actions: read
+
+# « shell: bash » active pipefail : un échec avant « | tee » fait bien échouer l'étape.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  restauration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Mohammedbougrine/kheddar
+          ref: main
+          persist-credentials: false
+      - name: Télécharger la sauvegarde
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOM: ${{ inputs.sauvegarde }}
+        run: |
+          choix="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" | jq -r --arg nom "$NOM" '
+            [.artifacts[] | select(.expired | not) | select(.name | startswith("kheddar-")) | select($nom == "" or .name == $nom)]
+            | sort_by(.created_at) | last // empty | "\(.id) \(.name)"')"
+          [ -n "$choix" ] || { echo "::error::Aucune sauvegarde trouvée."; exit 1; }
+          echo "Sauvegarde choisie : ${choix#* }" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${choix%% *}/zip" > "$RUNNER_TEMP/s.zip"
+          unzip -q "$RUNNER_TEMP/s.zip" -d "$RUNNER_TEMP/sauvegarde"
+      - name: Restaurer dans la base vide
+        env:
+          DATABASE_URL: ${{ secrets.RESTORE_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          source infra/sauvegarde/commun.sh
+          [ -n "$DATABASE_URL" ] || erreur "secret RESTORE_DATABASE_URL absent du dépôt des sauvegardes."
+          PG_IMAGE="$(image_pour "$DATABASE_URL")"
+          export PG_IMAGE
+          infra/sauvegarde/restaurer.sh "$RUNNER_TEMP"/sauvegarde/*.dump.gpg | tee -a "$GITHUB_STEP_SUMMARY"

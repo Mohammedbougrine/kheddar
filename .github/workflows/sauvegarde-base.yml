@@ -1,0 +1,67 @@
+# Sauvegarde de la base. Ce workflow ne tourne pas dans ce dépôt (public) : il est appelé chaque
+# nuit par le dépôt privé kheddar-sauvegardes, qui garde les secrets et les fichiers chiffrés.
+# Voir docs/SAUVEGARDE-BASE.md.
+name: Sauvegarde de la base
+
+on:
+  workflow_call:
+    secrets:
+      DATABASE_URL: { required: true }
+      BACKUP_PASSPHRASE: { required: true }
+
+permissions:
+  contents: read
+
+# « shell: bash » active pipefail : un échec avant « | tee » fait bien échouer l'étape.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Refuser un dépôt public
+        run: |
+          prive="$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)"
+          [ "$prive" = true ] || { echo "::error::Le dépôt des sauvegardes doit être privé."; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          repository: Mohammedbougrine/kheddar
+          ref: main
+          persist-credentials: false
+      - name: Sauvegarder et chiffrer
+        id: sauvegarde
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          source infra/sauvegarde/commun.sh
+          [ -n "$DATABASE_URL" ] || erreur "secret DATABASE_URL absent du dépôt des sauvegardes."
+          PG_IMAGE="$(image_pour "$DATABASE_URL")"
+          export PG_IMAGE
+          nom="kheddar-$(date -u +%Y-%m-%d-%Hh%M)"
+          infra/sauvegarde/sauvegarder.sh "$RUNNER_TEMP/$nom.dump.gpg"
+          # 30 jours de conservation, 90 pour la sauvegarde du dimanche.
+          jours=30; [ "$(date -u +%u)" = 7 ] && jours=90
+          { echo "image=$PG_IMAGE"; echo "nom=$nom"; echo "jours=$jours"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.sauvegarde.outputs.nom }}
+          path: ${{ runner.temp }}/${{ steps.sauvegarde.outputs.nom }}.dump.gpg
+          retention-days: ${{ steps.sauvegarde.outputs.jours }}
+          compression-level: 0
+          if-no-files-found: error
+      - name: Vérifier en restaurant dans une base jetable
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PG_IMAGE: ${{ steps.sauvegarde.outputs.image }}
+          NOM: ${{ steps.sauvegarde.outputs.nom }}
+          DATABASE_URL: postgresql://postgres:verif@127.0.0.1:5433/verif
+        run: |
+          docker run -d --name verif -p 127.0.0.1:5433:5432 -e POSTGRES_PASSWORD=verif -e POSTGRES_DB=verif "$PG_IMAGE" > /dev/null
+          for _ in $(seq 60); do pg_isready -q -h 127.0.0.1 -p 5433 && break; sleep 1; done
+          infra/sauvegarde/restaurer.sh "$RUNNER_TEMP/$NOM.dump.gpg" | tee -a "$GITHUB_STEP_SUMMARY"
