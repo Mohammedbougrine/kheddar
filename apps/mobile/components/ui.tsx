@@ -48,6 +48,20 @@ export function Row({ children, style }: { children: ReactNode; style?: object }
   return <View style={[{ flexDirection: rtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }, style]}>{children}</View>;
 }
 
+/** Choix unique sous forme de pastilles (zone, créneau, type de pièce). */
+export function Chips({ options, value, onChange, disabled }: { options: { value: string; label: string }[]; value?: string; onChange: (v: string) => void; disabled?: boolean }) {
+  return (
+    <Row style={{ flexWrap: 'wrap' }}>
+      {options.map((o) => (
+        <Pressable key={o.value} disabled={disabled} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ selected: value === o.value }}
+          style={{ borderWidth: 1, borderColor: value === o.value ? colors.accent : colors.border, backgroundColor: value === o.value ? '#fff8d6' : '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, opacity: disabled ? 0.6 : 1 }}>
+          <T style={{ fontSize: 14 }}>{o.label}</T>
+        </Pressable>
+      ))}
+    </Row>
+  );
+}
+
 export function ErrorText({ error }: { error: string | null }) {
   return error ? <T style={{ color: colors.danger, fontSize: 14 }}>{error}</T> : null;
 }

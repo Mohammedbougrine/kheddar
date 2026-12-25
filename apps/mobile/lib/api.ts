@@ -21,6 +21,17 @@ export const token = {
   clear: async () => (web ? globalThis.localStorage?.removeItem(KEY) : SecureStore.deleteItemAsync(KEY)),
 };
 
+/** Contenu du jeton (non vérifié ici, pour l'affichage uniquement). */
+export async function session(): Promise<{ sub: string; phone: string; roles: string[] } | null> {
+  const t = await token.get();
+  if (!t) return null;
+  try {
+    return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    return null;
+  }
+}
+
 /** Erreur réseau (« Failed to fetch ») : on indique l'adresse d'API utilisée pour faciliter le diagnostic. */
 async function reach(base: string, path: string, run: () => Promise<Response>): Promise<Response> {
   try {
