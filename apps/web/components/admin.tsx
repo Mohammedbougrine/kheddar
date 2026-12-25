@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { api, session, token } from '../lib/api';
 import { getDict, type Dict } from '../app/dictionaries';
 import { getPriceDict } from '../lib/price-i18n';
@@ -37,10 +38,15 @@ function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
       <h2 className="font-medium">{t.mfaTitle}</h2>
       {!enabled && !setup && <Button onClick={() => api('/auth/totp/setup', { method: 'POST' }).then(setSetup).catch((e) => setError(e.message))}>{t.mfaTitle}</Button>}
       {!enabled && setup && (
-        <div className="space-y-2 text-sm">
+        <div className="space-y-3 text-sm">
           <p>{t.mfaSetup}</p>
-          <a className="break-all text-brand-700 underline" href={setup.otpauthUrl} dir="ltr">{setup.otpauthUrl}</a>
-          <p dir="ltr" className="font-mono">{setup.secret}</p>
+          {/* Dessiné dans le navigateur : la clé ne doit jamais partir vers un service externe. */}
+          <QRCodeSVG value={setup.otpauthUrl} size={208} level="M" marginSize={4} title={t.mfaQr} className="mx-auto block" />
+          <a className="block text-brand-700 underline" href={setup.otpauthUrl}>{t.mfaOpenApp}</a>
+          <div>
+            <p>{t.mfaManual}</p>
+            <p dir="ltr" className="select-all break-all font-mono">{setup.secret}</p>
+          </div>
         </div>
       )}
       {(enabled || setup) && (
