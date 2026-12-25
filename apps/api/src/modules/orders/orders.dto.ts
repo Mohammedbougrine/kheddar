@@ -5,6 +5,8 @@ import { DELIVERY_SLOTS, ZONES, type Zone } from '@kheddar/shared';
 export class OrderLineDto {
   @IsUUID() productId!: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(50) quantity!: number;
+  /** Prix unitaire affiché au client, en centimes. S'il a changé, la commande est refusée (PRICE_CHANGED). */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) unitPriceCents?: number;
 }
 
 export class CreateOrderDto {

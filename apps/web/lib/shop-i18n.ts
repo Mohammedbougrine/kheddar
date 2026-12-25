@@ -76,6 +76,7 @@ const fr = {
   codTitle: 'Espèces à la livraison',
   codDesc: 'Vous payez le livreur KHEddAR à la réception. Aucun paiement en ligne.',
   confirmOrder: 'Confirmer la commande',
+  priceChanged: (p: string) => `Le prix de ces produits vient de changer : ${p}. Le total est à jour : vérifiez-le puis confirmez à nouveau.`,
   orderPlaced: 'Commande confirmée ! Le commerçant va la valider.',
   summary: 'Récapitulatif',
   // suivi
@@ -218,6 +219,7 @@ const ar: ShopDict = {
   codTitle: 'نقدًا عند الاستلام',
   codDesc: 'تدفع لموزع KHEddAR عند الاستلام. لا دفع عبر الإنترنت.',
   confirmOrder: 'تأكيد الطلب',
+  priceChanged: (p: string) => `تغيّر ثمن هذه المنتجات: ${p}. تم تحديث المجموع: راجعه ثم أكّد الطلب من جديد.`,
   orderPlaced: 'تم تأكيد طلبك! سيقوم التاجر بقبوله.',
   summary: 'ملخص',
   orderNo: 'الطلب',

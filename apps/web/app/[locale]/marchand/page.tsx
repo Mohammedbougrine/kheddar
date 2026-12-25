@@ -6,11 +6,13 @@ import { useSearchParams } from 'next/navigation';
 import { ZONE_LABELS } from '@kheddar/shared';
 import { api } from '../../../lib/api';
 import { mad, n, pick, type Category, type OrderView, type Product } from '../../../lib/shop';
+import { getPriceDict } from '../../../lib/price-i18n';
 import { getShop, ORDER_STATUS, type ShopDict } from '../../../lib/shop-i18n';
 import { Shell } from '../../../components/shell';
 import { Button, Card, ErrorText, Field } from '../../../components/ui';
 import { OrderBadge } from '../../../components/store';
-import { IconBag, IconBox, IconDashboard, IconFolder } from '../../../components/icons';
+import { PriceManager } from '../../../components/price-manager';
+import { IconBag, IconBox, IconDashboard, IconFolder, IconTag } from '../../../components/icons';
 
 type Summary = { merchant: { id: string; displayNameFr: string; displayNameAr: string | null; zone: string }; byStatus: Record<string, number>; deliveredCount: number; deliveredSubtotalCents: string; ordersToday: number; products: number };
 
@@ -162,14 +164,15 @@ function MerchantSpace({ locale }: { locale: string }) {
     { label: t.dashboard, icon: <IconDashboard />, href: `/${locale}/marchand`, active: tab === 'dashboard' },
     { label: t.orders, icon: <IconBag />, href: `/${locale}/marchand?tab=orders`, active: tab === 'orders' },
     { label: t.catalog, icon: <IconBox />, href: `/${locale}/marchand?tab=products`, active: tab === 'products' },
+    { label: getPriceDict(locale).title, icon: <IconTag />, href: `/${locale}/marchand?tab=prices`, active: tab === 'prices' },
     { label: t.myFile, icon: <IconFolder />, href: `/${locale}/partner` },
   ];
-  const title = tab === 'orders' ? t.orders : tab === 'products' ? t.catalog : t.merchantSpace;
+  const title = tab === 'orders' ? t.orders : tab === 'products' ? t.catalog : tab === 'prices' ? getPriceDict(locale).title : t.merchantSpace;
   return (
     <Shell locale={locale} roles={['MERCHANT']} title={title} nav={nav}>
       {s?.merchant && <p className="mb-4 rounded-xl bg-brand-50 px-4 py-2 text-sm text-brand-950">🏪 {t.shopOf} : <b>{pick(locale, s.merchant.displayNameFr, s.merchant.displayNameAr)}</b></p>}
       {error ? <Card><p>{error}</p><Link href={`/${locale}/partner?kind=MERCHANT`} className="mt-3 inline-block font-semibold text-brand-700 underline">{t.myFile}</Link></Card>
-        : tab === 'orders' ? <Orders locale={locale} t={t} onChange={load} /> : tab === 'products' ? <Products locale={locale} t={t} /> : <Dashboard locale={locale} t={t} s={s} />}
+        : tab === 'orders' ? <Orders locale={locale} t={t} onChange={load} /> : tab === 'products' ? <Products locale={locale} t={t} /> : tab === 'prices' ? <PriceManager locale={locale} /> : <Dashboard locale={locale} t={t} s={s} />}
     </Shell>
   );
 }

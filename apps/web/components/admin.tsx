@@ -3,8 +3,9 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { api, session, token } from '../lib/api';
 import { getDict, type Dict } from '../app/dictionaries';
+import { getPriceDict } from '../lib/price-i18n';
 import { Shell, type NavItem } from './shell';
-import { IconBag, IconBike, IconChart, IconDashboard, IconFolder, IconStore, IconUser } from './icons';
+import { IconBag, IconBike, IconChart, IconDashboard, IconFolder, IconStore, IconTag, IconUser } from './icons';
 import { Button, Card, ErrorText, Field } from './ui';
 
 /** Porte 2FA : configuration la première fois, puis code à chaque session. */
@@ -52,7 +53,7 @@ function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
   );
 }
 
-export type AdminSection = 'applications' | 'users';
+export type AdminSection = 'applications' | 'users' | 'prices';
 
 function adminNav(locale: string, active: AdminSection): NavItem[] {
   const t = getDict(locale);
@@ -60,6 +61,7 @@ function adminNav(locale: string, active: AdminSection): NavItem[] {
     { label: t.dashboard, icon: <IconDashboard />, soon: true },
     { label: t.applications, icon: <IconFolder />, href: `/${locale}/admin`, active: active === 'applications' },
     { label: t.users, icon: <IconUser />, href: `/${locale}/admin/utilisateurs`, active: active === 'users' },
+    { label: getPriceDict(locale).title, icon: <IconTag />, href: `/${locale}/admin/prix`, active: active === 'prices' },
     { label: t.merchants, icon: <IconStore />, soon: true },
     { label: t.couriers, icon: <IconBike />, soon: true },
     { label: t.orders, icon: <IconBag />, href: `/${locale}/local` },

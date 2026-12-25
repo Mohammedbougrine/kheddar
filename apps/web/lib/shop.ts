@@ -63,6 +63,12 @@ export function setQty(productId: string, qty: number) {
   c.lines = qty <= 0 ? c.lines.filter((l) => l.productId !== productId) : c.lines.map((l) => (l.productId === productId ? { ...l, quantity: Math.min(50, qty) } : l));
   writeCart(c);
 }
+/** Met à jour les prix du panier (réponse PRICE_CHANGED de l'API). */
+export function updateCartPrices(prices: { productId: string; priceCents: number }[]) {
+  const c = readCart();
+  const now = new Map(prices.map((p) => [p.productId, p.priceCents]));
+  writeCart({ ...c, lines: c.lines.map((l) => ({ ...l, priceCents: now.get(l.productId) ?? l.priceCents })) });
+}
 export const clearCart = () => writeCart(empty);
 
 export function useCart(): Cart {
