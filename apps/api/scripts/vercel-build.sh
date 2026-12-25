@@ -24,17 +24,11 @@ for v in JWT_SECRET SEED_ADMIN_PHONE; do
   [ -n "${!v:-}" ] || echo "KHEDDAR-AVERTISSEMENT : $v absent pour l'environnement ${VERCEL_ENV:-?}." >&2
 done
 
-# Un aperçu de PR ne touche pas à la base : si Preview et Production partagent DATABASE_URL, une PR non fusionnée
-# modifierait la base en ligne. PREVIEW_DB_ISOLATED=true (portée Preview seulement) quand les aperçus ont leur propre base.
-if [ "${VERCEL_ENV:-}" = "preview" ] && [ "${PREVIEW_DB_ISOLATED:-}" != "true" ]; then
-  echo "KHEDDAR : aperçu, étapes 3/5 (migrations) et 4/5 (seed) ignorées pour ne pas modifier la base partagée."
-else
-  step "3/5 migrations de la base"
-  DATABASE_URL="$MIGRATE_URL" pnpm --filter @kheddar/db migrate:deploy
+step "3/5 migrations de la base"
+DATABASE_URL="$MIGRATE_URL" pnpm --filter @kheddar/db migrate:deploy
 
-  step "4/5 données de départ (seed)"
-  DATABASE_URL="$MIGRATE_URL" pnpm --filter @kheddar/db seed
-fi
+step "4/5 données de départ (seed)"
+DATABASE_URL="$MIGRATE_URL" pnpm --filter @kheddar/db seed
 
 step "5/5 build de l'API"
 pnpm --filter @kheddar/api build
