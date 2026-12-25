@@ -275,6 +275,58 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     assert.equal((await call('GET', `/merchant/products/${foreign.id}/prices`, undefined, mt)).status, 404);
   });
 
+  test('produits : ajout, modification et mise hors vente par KHEddAR', async () => {
+    const prisma = app.get(PrismaService);
+    const [adminPhone, ownerPhone, customerPhone] = [rnd(), rnd(), rnd()];
+    const admin = await prisma.user.create({ data: { phone: adminPhone, roles: ['ADMIN'], totpEnabledAt: new Date() } });
+    const at = await app.get(AuthService).sign(admin, true);
+    const owner = await prisma.user.create({ data: { phone: ownerPhone, roles: ['MERCHANT'] } });
+    const m = await prisma.merchant.create({ data: { legalName: 'Produits', displayNameFr: 'Primeur Produits', zone: 'RABAT', active: true, members: { create: { userId: owner.id } } } });
+    const cat = await prisma.category.upsert({ where: { slug: 'e2e-produits' }, update: {}, create: { slug: 'e2e-produits', nameFr: 'Produits', nameAr: 'منتجات' } });
+    const [mt, cust] = [await login(ownerPhone), await login(customerPhone)];
+    const body = { merchantId: m.id, nameFr: ' Kiwis ', nameAr: 'كيوي', unit: 'kg', priceCents: 2000, categoryId: cat.id, descriptionFr: 'Mûrs' };
+
+    // Réservé à l'administrateur validé par TOTP ; saisies refusées proprement.
+    assert.equal((await call('POST', '/admin/products', body, mt)).status, 403);
+    assert.equal((await call('POST', '/admin/products', body, await app.get(AuthService).sign(admin))).body.code, 'MFA_REQUIRED');
+    for (const bad of [{ nameFr: '   ' }, { imageUrl: 'http://exemple.ma/a.jpg' }, { imageUrl: 'javascript:alert(1)' }, { merchantId: cat.id }, { categoryId: m.id }, { compareAtCents: 2000 }, { available: null }]) {
+      assert.equal((await call('POST', '/admin/products', { ...body, ...bad }, at)).status, 400, JSON.stringify(bad));
+    }
+
+    const created = await call('POST', '/admin/products', body, at);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const p = created.body;
+    assert.equal(p.nameFr, 'Kiwis');
+    assert.equal(p.merchant.id, m.id);
+    const listed = async () => (await call('GET', '/products?category=e2e-produits')).body.some((x: any) => x.id === p.id);
+    assert.equal(await listed(), true);
+    assert.ok((await call('GET', '/merchant/products', undefined, mt)).body.some((x: any) => x.id === p.id));
+
+    // Modification : null efface, le reste ne bouge pas ; le prix demande un motif, sinon rien n'est enregistré.
+    const patch = (b: unknown, token = at) => call('PATCH', `/admin/products/${p.id}`, b, token);
+    assert.equal((await patch({ nameFr: 'x' }, mt)).status, 403);
+    assert.equal((await patch({ nameFr: null })).status, 400);
+    const edited = (await patch({ nameFr: 'Kiwis verts', descriptionFr: null, imageUrl: 'https://images.unsplash.com/photo-1?w=640&h=480' })).body;
+    assert.deepEqual([edited.nameFr, edited.nameAr, edited.descriptionFr, edited.priceCents], ['Kiwis verts', 'كيوي', null, '2000']);
+    assert.equal((await patch({ nameFr: 'Autre', priceCents: 2500 })).body.code, 'REASON_REQUIRED');
+    assert.equal((await call('GET', `/products/${p.id}`)).body.nameFr, 'Kiwis verts');
+    assert.equal((await patch({ priceCents: 2500, note: 'Hausse du marché' })).body.priceCents, '2500');
+    const h = (await call('GET', `/merchant/products/${p.id}/prices`, undefined, mt)).body;
+    assert.deepEqual(h.map((x: any) => [x.newPriceCents, x.actorRole, x.note]), [['2500', 'ADMIN', 'Hausse du marché'], ['2000', 'ADMIN', null]]);
+
+    // Hors vente : absent des rayons, fiche marquée indisponible, commande refusée ; puis retour en vente.
+    assert.equal((await patch({ available: false })).body.available, false);
+    assert.equal(await listed(), false);
+    assert.equal((await call('GET', `/products/${p.id}`)).body.available, false);
+    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client', items: [{ productId: p.id, quantity: 5 }] };
+    assert.equal((await call('POST', '/orders', order, cust)).body.code, 'PRODUCT_UNAVAILABLE');
+    const search = async (qs: string) => (await call('GET', `/admin/products?merchant=${m.id}&${qs}`, undefined, at)).body.total;
+    assert.deepEqual([await search('available=false'), await search('available=true'), await search('category=e2e-produits'), await search('category=fruits')], [1, 0, 1, 0]);
+    await patch({ available: true });
+    assert.equal(await listed(), true);
+    assert.equal((await call('PATCH', `/admin/products/${m.id}`, { available: true }, at)).status, 404);
+  });
+
   test('gestion des comptes : recherche, rôles, suspension', async () => {
     const prisma = app.get(PrismaService);
     const [adminPhone, hubPhone, ownerPhone, courierPhone] = [rnd(), rnd(), rnd(), rnd()];

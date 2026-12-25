@@ -4,15 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { MAX_PRICE_CENTS, MIN_PRICE_CENTS, adjustPriceCents } from '@kheddar/shared';
 import { api } from '../lib/api';
 import { getPriceDict, type PriceDict } from '../lib/price-i18n';
-import { mad, n, pick, type MerchantRef, type Product } from '../lib/shop';
+import { cents, mad, n, pick, priceText as text, type MerchantRef, type Product } from '../lib/shop';
 import { Button, Card, ErrorText, Field } from './ui';
 
 type Change = { id: string; oldPriceCents: string | null; newPriceCents: string; newCompareAtCents: string | null; actorRole: string; note: string | null; createdAt: string };
 type Draft = { price: string; old: string };
 
-/** « 12,50 » -> 1250 ; NaN si la saisie n'est pas un montant. */
-const cents = (v: string) => (/^\d+([.,]\d{1,2})?$/.test(v.trim()) ? Math.round(Number(v.trim().replace(',', '.')) * 100) : NaN);
-const text = (c: string | null) => (c ? String(n(c) / 100) : '');
 const draftOf = (p: Product): Draft => ({ price: text(p.priceCents), old: text(p.compareAtCents) });
 
 function History({ url, locale, t }: { url: string; locale: string; t: PriceDict }) {

@@ -44,7 +44,7 @@ export default function ProductPage({ params }: { params: Promise<{ locale: stri
                 {(p.descriptionFr || p.descriptionAr) && <p className="mt-4 text-slate-700">{pick(locale, p.descriptionFr ?? '', p.descriptionAr)}</p>}
                 <p className="mt-4 text-sm">{t.soldBy} <Link className="font-semibold text-brand-700 hover:underline" href={`/${locale}/boutique/${p.merchant.id}`}>{pick(locale, p.merchant.displayNameFr, p.merchant.displayNameAr)}</Link></p>
                 <div className="mt-6 flex items-center gap-3">
-                  {line ? <QtyStepper qty={line.quantity} onChange={(q) => setQty(p.id, q)} /> : (
+                  {!p.available ? <span className="flex min-h-12 items-center rounded-xl bg-slate-200 px-6 font-semibold text-slate-600">{t.unavailable}</span> : line ? <QtyStepper qty={line.quantity} onChange={(q) => setQty(p.id, q)} /> : (
                     <button onClick={() => addToCart(p, 1, (m) => window.confirm(t.replaceCart(m)))} className="min-h-12 rounded-xl bg-brand-700 px-6 font-semibold text-white hover:bg-brand-800">{t.addToCart}</button>
                   )}
                   {line && <Link href={`/${locale}/panier`} className="min-h-12 rounded-xl bg-accent-500 px-6 py-3 font-semibold text-brand-950 hover:bg-accent-400">{t.cart}</Link>}

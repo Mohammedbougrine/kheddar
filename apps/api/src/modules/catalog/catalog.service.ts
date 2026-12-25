@@ -4,7 +4,7 @@ import { MAX_PRICE_CENTS, MIN_PRICE_CENTS, adjustPriceCents } from '@kheddar/sha
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AuthUser } from '../../common/auth/auth.types';
 import { OPEN_MERCHANT } from '../../common/merchants';
-import type { AdminBulkPriceDto, AdminPriceDto, BulkPriceDto, ProductDto, ProductPatchDto } from './catalog.dto';
+import type { AdminBulkPriceDto, AdminPriceDto, AdminProductDto, AdminProductPatchDto, BulkPriceDto, ProductDto, ProductPatchDto } from './catalog.dto';
 
 const PUBLIC_PRODUCT = {
   id: true, nameFr: true, nameAr: true, descriptionFr: true, descriptionAr: true, unit: true, emoji: true, imageUrl: true,
@@ -16,7 +16,7 @@ const PUBLIC_PRODUCT = {
 type PriceInput = { priceCents?: number; compareAtCents?: number };
 type PriceActor = { id: string; role: 'MERCHANT' | 'ADMIN'; note?: string };
 
-/** Catalogue public (commerçants actifs uniquement) et gestion des produits par le commerçant. */
+/** Catalogue public (commerçants actifs uniquement) et gestion des produits par le commerçant et par KHEddAR. */
 @Injectable()
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
@@ -69,12 +69,16 @@ export class CatalogService {
 
   async create(user: AuthUser, dto: ProductDto) {
     const m = await this.merchantOf(user);
+    return this.createProduct({ ...dto, merchantId: m.id }, { id: user.sub, role: 'MERCHANT' });
+  }
+
+  private createProduct(dto: ProductDto & { merchantId: string } | AdminProductDto, actor: PriceActor) {
     const compareAt = dto.compareAtCents ? BigInt(dto.compareAtCents) : null;
     this.checkCompareAt(BigInt(dto.priceCents), compareAt);
     return this.prisma.product.create({
       data: {
-        ...dto, merchantId: m.id, priceCents: BigInt(dto.priceCents), compareAtCents: compareAt,
-        priceChanges: { create: { newPriceCents: BigInt(dto.priceCents), newCompareAtCents: compareAt, actorId: user.sub, actorRole: 'MERCHANT' } },
+        ...dto, priceCents: BigInt(dto.priceCents), compareAtCents: compareAt,
+        priceChanges: { create: { newPriceCents: BigInt(dto.priceCents), newCompareAtCents: compareAt, actorId: actor.id, actorRole: actor.role } },
       },
       select: PUBLIC_PRODUCT,
     });
@@ -87,6 +91,30 @@ export class CatalogService {
       const [p] = await this.lockProducts(tx, [id], m.id);
       if (!p) throw new NotFoundException();
       await this.setPrice(tx, p, { priceCents, compareAtCents }, { id: user.sub, role: 'MERCHANT' });
+      return tx.product.update({ where: { id }, data: rest, select: PUBLIC_PRODUCT });
+    });
+  }
+
+  // ---- Produits : back-office ----
+  private async checkCategory(id?: string | null) {
+    if (id && !(await this.prisma.category.count({ where: { id } }))) throw new BadRequestException({ code: 'CATEGORY_NOT_FOUND', message: 'Rayon introuvable, rechargez la page' });
+  }
+
+  async adminCreate(user: AuthUser, dto: AdminProductDto) {
+    if (!(await this.prisma.merchant.count({ where: { id: dto.merchantId } }))) throw new BadRequestException({ code: 'MERCHANT_NOT_FOUND', message: 'Commerçant introuvable, rechargez la page' });
+    await this.checkCategory(dto.categoryId);
+    return this.createProduct(dto, { id: user.sub, role: 'ADMIN' });
+  }
+
+  async adminUpdate(user: AuthUser, id: string, dto: AdminProductPatchDto) {
+    const { priceCents, compareAtCents, note, ...rest } = dto;
+    await this.checkCategory(rest.categoryId);
+    return this.prisma.$transaction(async (tx) => {
+      const [p] = await this.lockProducts(tx, [id]);
+      if (!p) throw new NotFoundException();
+      const priceChanged = await this.setPrice(tx, p, { priceCents, compareAtCents }, { id: user.sub, role: 'ADMIN', note });
+      // Comme sur la page Prix ; l'exception annule toute la transaction.
+      if (priceChanged && (note ?? '').length < 3) throw new BadRequestException({ code: 'REASON_REQUIRED', message: 'Indiquez le motif du changement de prix (3 caractères minimum)' });
       return tx.product.update({ where: { id }, data: rest, select: PUBLIC_PRODUCT });
     });
   }
@@ -165,11 +193,13 @@ export class CatalogService {
   }
 
   /** Tous les produits, y compris indisponibles ou de commerçants suspendus. */
-  async adminProducts(q: { search?: string; merchant?: string; page: number }) {
+  async adminProducts(q: { search?: string; merchant?: string; category?: string; available?: boolean; page: number }) {
     const pageSize = 50;
     const s = q.search?.trim();
     const where: Prisma.ProductWhereInput = {
       ...(q.merchant ? { merchantId: q.merchant } : {}),
+      ...(q.category ? { category: { slug: q.category } } : {}),
+      ...(q.available !== undefined ? { available: q.available } : {}),
       ...(s ? { OR: [{ nameFr: { contains: s, mode: 'insensitive' } }, { nameAr: { contains: s } }] } : {}),
     };
     const [total, items] = await Promise.all([

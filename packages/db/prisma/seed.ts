@@ -72,6 +72,8 @@ const PHOTOS: Record<string, string> = {
   'Msemen': '1640625314547-aee9a7696589',
   'Cornes de gazelle': '1784386124506-617d0bec2e02',
 };
+/** Photos retirées parce qu'elles montraient autre chose : remplacées aussi dans les bases existantes. */
+const WRONG_PHOTOS = ['1510130387422-82bed34b37e9'];
 const photoUrl = (name: string) => (PHOTOS[name] ? `https://images.unsplash.com/photo-${PHOTOS[name]}?w=640&h=480&fit=crop&q=75&auto=format` : null);
 
 type P = [cat: string, fr: string, ar: string, unit: string, emoji: string, price: number, opts?: { was?: number; featured?: boolean; desc?: string }];
@@ -158,13 +160,16 @@ async function demo() {
     });
     await prisma.merchantMember.upsert({ where: { userId_merchantId: { userId: owner.id, merchantId: m.id } }, update: {}, create: { userId: owner.id, merchantId: m.id } });
     if (!(await prisma.store.findFirst({ where: { merchantId: m.id } }))) await prisma.store.create({ data: { merchantId: m.id, name: m.fr, address: m.store, zone: m.zone } });
+    // Le seed tourne à chaque déploiement : une boutique déjà remplie appartient au commerçant et au back-office.
+    // Ne rien y réécrire ni recréer, sinon un produit modifié reviendrait en arrière et un produit renommé apparaîtrait en double.
+    const filled = (await prisma.product.count({ where: { merchantId: m.id } })) > 0;
     for (const [cat, fr, ar, unit, emoji, price, o = {}] of m.products) {
+      if (filled) {
+        await prisma.product.updateMany({ where: { merchantId: m.id, nameFr: fr, OR: WRONG_PHOTOS.map((id) => ({ imageUrl: { contains: id } })) }, data: { imageUrl: photoUrl(fr) } });
+        continue;
+      }
       const data = { categoryId: cats[cat], nameFr: fr, nameAr: ar, unit, emoji, priceCents: BigInt(price * 100), compareAtCents: o.was ? BigInt(o.was * 100) : null, featured: !!o.featured, descriptionFr: o.desc ?? null, imageUrl: photoUrl(fr) };
-      const existing = await prisma.product.findFirst({ where: { merchantId: m.id, nameFr: fr } });
-      // Le seed tourne à chaque déploiement : ne jamais écraser un prix modifié depuis l'interface.
-      const { priceCents: _price, compareAtCents: _was, ...keepPrice } = data;
-      if (existing) await prisma.product.update({ where: { id: existing.id }, data: keepPrice });
-      else await prisma.product.create({ data: { ...data, merchantId: m.id } });
+      await prisma.product.create({ data: { ...data, merchantId: m.id } });
     }
   }
   await user('+212600000002', 'Opérateur local Témara', ['CUSTOMER', 'HUB']);
