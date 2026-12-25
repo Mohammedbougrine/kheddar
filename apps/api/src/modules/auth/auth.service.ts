@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import type { AuthUser } from '../../common/auth/auth.types';
+import { accountSuspended, type AuthUser } from '../../common/auth/auth.types';
 import { OtpService } from './otp.service';
 
 @Injectable()
@@ -17,6 +17,7 @@ export class AuthService {
       update: {},
       create: { phone: normalized, roles: ['CUSTOMER'] },
     });
+    if (user.suspendedAt) throw accountSuspended();
     return { accessToken: await this.sign(user), user: publicUser(user) };
   }
 

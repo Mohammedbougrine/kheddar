@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import type { Role } from '@kheddar/shared';
 
 export interface AuthUser {
@@ -12,3 +13,5 @@ export interface AuthUser {
 export function isAdmin(user: AuthUser): boolean {
   return user.roles.includes('ADMIN') && user.mfa === true;
 }
+
+export const accountSuspended = () => new ForbiddenException({ code: 'ACCOUNT_SUSPENDED', message: 'Ce compte est suspendu. Contactez KHEddAR.' });
