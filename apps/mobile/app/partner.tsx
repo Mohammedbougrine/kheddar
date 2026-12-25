@@ -6,26 +6,12 @@ import { ZONES } from '@kheddar/shared';
 import { api, token, uploadDocument } from '../lib/api';
 import { useI18n, type Dict } from '../lib/i18n';
 import { DOC_LABELS, DOC_TYPES, FIELDS, ZONE_LABELS, type Kind } from '../lib/forms';
-import { Badge, Button, ErrorText, Field, Row, T, colors } from '../components/ui';
+import { Badge, Button, Chips, ErrorText, Field, Row, T, colors } from '../components/ui';
 
 type Doc = { id: string; type: string; sizeBytes: number };
 type App = { id: string; kind: Kind; status: string; payload: Record<string, string>; reviewerNote?: string | null; documents?: Doc[] };
 const EDITABLE = ['DRAFT', 'NEEDS_CORRECTION'];
 const label = (t: Dict, key: string) => (t as Record<string, string>)[key] ?? key;
-
-/** Choix sous forme de pastilles (zone, type de pièce). */
-function Chips({ options, value, onChange, disabled }: { options: { value: string; label: string }[]; value?: string; onChange: (v: string) => void; disabled?: boolean }) {
-  return (
-    <Row style={{ flexWrap: 'wrap' }}>
-      {options.map((o) => (
-        <Pressable key={o.value} disabled={disabled} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ selected: value === o.value }}
-          style={{ borderWidth: 1, borderColor: value === o.value ? colors.accent : colors.border, backgroundColor: value === o.value ? '#fff8d6' : '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, opacity: disabled ? 0.6 : 1 }}>
-          <T style={{ fontSize: 14 }}>{o.label}</T>
-        </Pressable>
-      ))}
-    </Row>
-  );
-}
 
 function Editor({ app, onChange }: { app: App; onChange: () => void }) {
   const { t, lang } = useI18n();

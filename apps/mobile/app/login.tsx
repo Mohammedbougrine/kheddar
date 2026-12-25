@@ -6,7 +6,7 @@ import { useI18n } from '../lib/i18n';
 import { Button, ErrorText, Field, T } from '../components/ui';
 
 export default function Login() {
-  const { t } = useI18n();
+  const { t, s } = useI18n();
   const router = useRouter();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [phone, setPhone] = useState('');
@@ -32,12 +32,14 @@ export default function Login() {
           </>
         ) : (
           <>
-            {devCode ? <T style={{ backgroundColor: '#fffbeb', padding: 12, borderRadius: 10, fontSize: 14 }}>Version de test : code {devCode} (pas de SMS envoyé)</T> : null}
+            {devCode ? <T style={{ backgroundColor: '#fffbeb', padding: 12, borderRadius: 10, fontSize: 14 }}>{s.testCode(devCode)}</T> : null}
             <Field label={t.code} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))} />
             <Button title={t.verify} busy={busy} disabled={code.length !== 6} onPress={() => run(async () => {
               const r = await api<{ accessToken: string }>('/auth/otp/verify', { body: { phone, code } });
               await token.set(r.accessToken);
-              router.replace({ pathname: '/partner', params: next ? { kind: next } : {} });
+              if (next === 'checkout') router.replace('/commande');
+              else if (next === 'MERCHANT' || next === 'COURIER') router.replace({ pathname: '/partner', params: { kind: next } });
+              else router.dismissTo(next === 'account' ? '/compte' : '/commandes');
             })} />
           </>
         )}

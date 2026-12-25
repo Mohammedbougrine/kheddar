@@ -1,23 +1,28 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, Text } from 'react-native';
+import { I18nManager, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { I18nProvider, useI18n } from '../lib/i18n';
+import { ShopProvider } from '../lib/shop';
 
-function LangSwitch() {
-  const { lang, setLang } = useI18n();
-  return (
-    <Pressable onPress={() => setLang(lang === 'ar' ? 'fr' : 'ar')} hitSlop={12} accessibilityRole="button" style={{ paddingHorizontal: 12 }}>
-      <Text style={{ fontSize: 14, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>{lang === 'ar' ? 'Français' : 'العربية'}</Text>
-    </Pressable>
-  );
-}
+// L'app gère elle-même le sens de lecture selon la langue choisie. Sans cela, un téléphone réglé
+// en arabe inverserait les écrans une seconde fois (app.json couvre les versions compilées, ceci Expo Go).
+if (Platform.OS !== 'web') I18nManager.allowRTL(false);
+
+// Un écran ouvert directement par un lien garde un retour vers les onglets.
+export const unstable_settings = { initialRouteName: '(tabs)' };
 
 function Nav() {
-  const { t } = useI18n();
+  const { t, s } = useI18n();
   return (
-    <Stack screenOptions={{ headerRight: () => <LangSwitch />, headerTitleStyle: { fontWeight: '700' }, headerStyle: { backgroundColor: '#033c24' }, headerTintColor: '#fff', contentStyle: { backgroundColor: '#f2f8f4' } }}>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
+    <Stack screenOptions={{ headerTitleStyle: { fontWeight: '700' }, headerStyle: { backgroundColor: '#033c24' }, headerTintColor: '#fff', headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: '#f2f8f4' } }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="rayon/[slug]" options={{ title: '' }} />
+      <Stack.Screen name="boutique/[id]" options={{ title: '' }} />
+      <Stack.Screen name="produit/[id]" options={{ title: '' }} />
+      <Stack.Screen name="recherche" options={{ title: s.search }} />
+      <Stack.Screen name="commande" options={{ title: s.checkoutTitle }} />
+      <Stack.Screen name="commandes/[id]" options={{ title: s.orderNo }} />
       <Stack.Screen name="login" options={{ title: t.login }} />
       <Stack.Screen name="partner" options={{ title: t.myApplications }} />
     </Stack>
@@ -28,8 +33,10 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <I18nProvider>
-        <StatusBar style="light" />
-        <Nav />
+        <ShopProvider>
+          <StatusBar style="light" />
+          <Nav />
+        </ShopProvider>
       </I18nProvider>
     </SafeAreaProvider>
   );

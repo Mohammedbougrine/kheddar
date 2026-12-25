@@ -8,7 +8,7 @@ Marketplace multi-commerçants avec livraison à domicile (Témara, Rabat, Salé
 apps/
   api/      NestJS (monolithe modulaire, REST + OpenAPI sur /docs)
   web/      Next.js + Tailwind : site client, espace commerçant, back-office (responsive PC/téléphone, RTL)
-  mobile/   Expo (React Native) : application client + livreur
+  mobile/   Expo (React Native) : boutique client (catalogue, panier, commande COD, suivi) + dossiers partenaires
 packages/
   shared/   statuts, transitions, rôles, zones, montants (centimes MAD)
   db/       schéma Prisma (PostgreSQL + PostGIS)

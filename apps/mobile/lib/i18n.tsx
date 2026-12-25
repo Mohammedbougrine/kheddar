@@ -1,5 +1,7 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
+import { shopAr, shopFr, type ShopDict } from './shop-i18n';
 
 const fr = {
   tagline: 'Vos commerçants préférés, livrés chez vous',
@@ -93,12 +95,15 @@ const ar: Dict = {
 };
 
 export type Lang = 'fr' | 'ar';
-const Ctx = createContext<{ lang: Lang; t: Dict; rtl: boolean; setLang: (l: Lang) => void }>(null as never);
+const LANG_KEY = 'kheddar.lang';
+const Ctx = createContext<{ lang: Lang; t: Dict; s: ShopDict; rtl: boolean; setLang: (l: Lang) => void }>(null as never);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const initial: Lang = getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'fr';
-  const [lang, setLang] = useState<Lang>(initial);
-  return <Ctx.Provider value={{ lang, t: lang === 'ar' ? ar : fr, rtl: lang === 'ar', setLang }}>{children}</Ctx.Provider>;
+  const [lang, setLangState] = useState<Lang>(initial);
+  useEffect(() => { AsyncStorage.getItem(LANG_KEY).then((l) => { if (l === 'fr' || l === 'ar') setLangState(l); }).catch(() => {}); }, []);
+  const setLang = (l: Lang) => { setLangState(l); AsyncStorage.setItem(LANG_KEY, l).catch(() => {}); };
+  return <Ctx.Provider value={{ lang, t: lang === 'ar' ? ar : fr, s: lang === 'ar' ? shopAr : shopFr, rtl: lang === 'ar', setLang }}>{children}</Ctx.Provider>;
 }
 
 export const useI18n = () => useContext(Ctx);
