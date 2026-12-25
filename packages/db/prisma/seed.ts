@@ -160,7 +160,9 @@ async function demo() {
     for (const [cat, fr, ar, unit, emoji, price, o = {}] of m.products) {
       const data = { categoryId: cats[cat], nameFr: fr, nameAr: ar, unit, emoji, priceCents: BigInt(price * 100), compareAtCents: o.was ? BigInt(o.was * 100) : null, featured: !!o.featured, descriptionFr: o.desc ?? null, imageUrl: photoUrl(fr) };
       const existing = await prisma.product.findFirst({ where: { merchantId: m.id, nameFr: fr } });
-      if (existing) await prisma.product.update({ where: { id: existing.id }, data });
+      // Le seed tourne à chaque déploiement : ne jamais écraser un prix modifié depuis l'interface.
+      const { priceCents: _price, compareAtCents: _was, ...keepPrice } = data;
+      if (existing) await prisma.product.update({ where: { id: existing.id }, data: keepPrice });
       else await prisma.product.create({ data: { ...data, merchantId: m.id } });
     }
   }

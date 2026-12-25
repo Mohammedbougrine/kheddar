@@ -36,6 +36,16 @@ export class OrdersService {
     const merchants = new Set(products.map((p) => p.merchantId));
     if (merchants.size !== 1) throw new BadRequestException({ code: 'MULTI_MERCHANT', message: 'Une commande ne peut contenir que les produits d’un seul commerçant' });
 
+    // Le client ne doit jamais payer un prix différent de celui qu'il a vu dans son panier.
+    const seen = new Map(dto.items.filter((l) => l.unitPriceCents !== undefined).map((l) => [l.productId, l.unitPriceCents]));
+    const changed = products.filter((p) => seen.has(p.id) && seen.get(p.id) !== Number(p.priceCents));
+    if (changed.length) {
+      throw new ConflictException({
+        code: 'PRICE_CHANGED', message: `Le prix a changé : ${changed.map((p) => p.nameFr).join(', ')}`,
+        prices: changed.map((p) => ({ productId: p.id, priceCents: Number(p.priceCents) })),
+      });
+    }
+
     const subtotal = products.reduce((s, p) => s + Number(p.priceCents) * qty.get(p.id)!, 0);
     if (subtotal < MIN_ORDER_CENTS) throw new BadRequestException({ code: 'MIN_ORDER', message: `Minimum de commande : ${MIN_ORDER_CENTS / 100} MAD` });
     const fee = deliveryFeeCents(dto.zone, subtotal);

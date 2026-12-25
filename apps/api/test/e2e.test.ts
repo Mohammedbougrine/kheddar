@@ -211,4 +211,66 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     const o2 = await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 7 }] }, cust);
     assert.equal((await call('POST', `/orders/${o2.body.id}/cancel`, undefined, cust)).body.status, 'CANCELLED');
   });
+
+  test('prix : modification, historique, lot, back-office, commandes passées inchangées', async () => {
+    const prisma = app.get(PrismaService);
+    const [merchantPhone, adminPhone, customerPhone] = [rnd(), rnd(), rnd()];
+    const owner = await prisma.user.create({ data: { phone: merchantPhone, roles: ['MERCHANT'] } });
+    const m = await prisma.merchant.create({ data: { legalName: 'Prix', displayNameFr: 'Primeur Prix', zone: 'RABAT', active: true, members: { create: { userId: owner.id } } } });
+    const other = await prisma.merchant.create({ data: { legalName: 'Prix 2', displayNameFr: 'Autre Prix', zone: 'RABAT', active: true } });
+    const foreign = await prisma.product.create({ data: { merchantId: other.id, nameFr: 'Pain', priceCents: 200n } });
+    await prisma.user.create({ data: { phone: adminPhone, roles: ['ADMIN'] } });
+    const [mt, at0, cust] = [await login(merchantPhone), await login(adminPhone), await login(customerPhone)];
+    const { secret } = (await call('POST', '/auth/totp/setup', undefined, at0)).body;
+    const at = (await call('POST', '/auth/totp/enable', { code: hotp(secret, currentStep()) }, at0)).body.accessToken;
+
+    const p = (await call('POST', '/merchant/products', { nameFr: 'Pommes', unit: 'kg', priceCents: 1000, compareAtCents: 1200 }, mt)).body;
+    const url = `/merchant/products/${p.id}`;
+    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client Prix' };
+    const o = await call('POST', '/orders', { ...order, items: [{ productId: p.id, quantity: 10, unitPriceCents: 1000 }] }, cust);
+    assert.equal(o.status, 201, JSON.stringify(o.body));
+
+    // Prix barré incohérent refusé ; une hausse au-delà du prix barré le retire.
+    assert.equal((await call('PATCH', url, { priceCents: 1100, compareAtCents: 1100 }, mt)).body.code, 'COMPARE_AT_TOO_LOW');
+    const up = await call('PATCH', url, { priceCents: 1300 }, mt);
+    assert.equal(up.body.priceCents, '1300');
+    assert.equal(up.body.compareAtCents, null);
+    // Une modification sans changement de prix n'est pas journalisée.
+    await call('PATCH', url, { priceCents: 1300, nameFr: 'Pommes rouges' }, mt);
+
+    // La commande passée garde son prix ; un panier à l'ancien prix est refusé avec le nouveau prix.
+    const old = (await call('GET', `/orders/${o.body.id}`, undefined, cust)).body;
+    assert.equal(old.items[0].unitPriceCents, '1000');
+    assert.equal(old.subtotalCents, '10000');
+    const stale = await call('POST', '/orders', { ...order, items: [{ productId: p.id, quantity: 10, unitPriceCents: 1000 }] }, cust);
+    assert.equal(stale.status, 409);
+    assert.equal(stale.body.code, 'PRICE_CHANGED');
+    assert.deepEqual(stale.body.prices, [{ productId: p.id, priceCents: 1300 }]);
+
+    // Lot : arrondi à 10 centimes, tout ou rien, jamais le produit d'un autre commerçant.
+    assert.equal((await call('POST', '/merchant/prices/bulk', { productIds: [p.id, foreign.id], percent: 10 }, mt)).status, 404);
+    assert.equal((await call('POST', '/merchant/prices/bulk', { productIds: [p.id], percent: 0 }, mt)).status, 400);
+    assert.equal((await call('POST', '/merchant/prices/bulk', { productIds: [p.id], percent: -5 }, mt)).body.updated, 1);
+    assert.equal((await call('GET', `/products/${p.id}`)).body.priceCents, '1240'); // 12,35 -> 12,40
+
+    // Back-office : 2FA + motif obligatoires.
+    assert.equal((await call('GET', '/admin/products', undefined, mt)).status, 403);
+    assert.equal((await call('PATCH', `/admin/products/${p.id}/price`, { priceCents: 1500, note: 'Erreur' }, at0)).status, 403);
+    assert.equal((await call('PATCH', `/admin/products/${p.id}/price`, { priceCents: 1500 }, at)).status, 400);
+    assert.equal((await call('POST', '/admin/prices/bulk', { productIds: [p.id], percent: 10 }, at)).status, 400);
+    assert.equal((await call('PATCH', `/admin/products/${p.id}/price`, { priceCents: 1500, note: 'Erreur de saisie' }, at)).body.priceCents, '1500');
+    assert.equal((await call('POST', '/admin/prices/bulk', { productIds: [p.id, foreign.id], percent: 10, note: 'Hausse du marché' }, at)).body.updated, 2);
+    // Sous le minimum pour un seul produit : rien ne change.
+    assert.equal((await call('POST', '/admin/prices/bulk', { productIds: [p.id, foreign.id], percent: -80, note: 'Trop bas' }, at)).body.code, 'PRICE_OUT_OF_RANGE');
+    const list = (await call('GET', `/admin/products?merchant=${m.id}&q=pommes`, undefined, at)).body;
+    assert.equal(list.total, 1);
+    assert.equal(list.items[0].priceCents, '1650');
+
+    const h = (await call('GET', `${url}/prices`, undefined, mt)).body;
+    assert.deepEqual(h.map((x: any) => [x.oldPriceCents, x.newPriceCents, x.actorRole, x.note]), [
+      ['1500', '1650', 'ADMIN', 'Hausse du marché'], ['1240', '1500', 'ADMIN', 'Erreur de saisie'], ['1300', '1240', 'MERCHANT', null],
+      ['1000', '1300', 'MERCHANT', null], [null, '1000', 'MERCHANT', null],
+    ]);
+    assert.equal((await call('GET', `/merchant/products/${foreign.id}/prices`, undefined, mt)).status, 404);
+  });
 });

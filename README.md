@@ -46,6 +46,10 @@ Toute action admin exige le rôle ADMIN **et** un jeton validé par TOTP (Google
 
 `POST /v1/partner-applications` (DRAFT) → `PATCH` pour compléter → transition `SUBMITTED` → back-office (rôle ADMIN) : `UNDER_REVIEW`, `APPROVED`, `NEEDS_CORRECTION` (motif), `REJECTED` (motif), `SUSPENDED` (motif). Pièces justificatives (PDF, JPEG, PNG, 10 Mo max) : `POST …/documents/upload-url` → envoi du fichier en PUT sur le lien signé → `POST …/documents` pour confirmer (l'API vérifie le fichier dans le stockage). Lecture par lien signé de 2 min (demandeur ou admin). Le bucket doit être privé avec chiffrement par défaut activé. L'approbation crée le commerçant (avec sa boutique) ou le livreur et ajoute le rôle. Chaque changement est journalisé.
 
+## Prix
+
+Le commerçant modifie ses prix dans `/marchand?tab=prices` (un par un ou en pourcentage sur plusieurs produits) ; KHEddAR gère ceux de tous les commerçants dans `/admin/prix` (2FA et motif obligatoires). Chaque changement est journalisé dans `ProductPriceChange`, sauf écriture directe en base : toujours passer par `CatalogService`. Une commande passée garde son prix (`OrderItem.unitPriceCents`). À la commande, envoyer `items[].unitPriceCents` (prix affiché au client) : s'il a changé, l'API répond 409 `PRICE_CHANGED` avec les nouveaux prix. Le seed, relancé à chaque déploiement, ne réécrit pas les prix existants.
+
 ## Tests
 
 `pnpm --filter @kheddar/api test` : tests unitaires, plus un parcours complet si `DATABASE_URL` pointe vers une base migrée.
