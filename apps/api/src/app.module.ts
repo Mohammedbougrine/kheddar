@@ -7,6 +7,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './common/prisma/prisma.service';
 import { AuthGuard } from './common/auth/auth.guard';
 import { StorageModule } from './common/storage/storage.service';
@@ -25,6 +26,7 @@ import { StorageModule } from './common/storage/storage.service';
     PartnersModule,
     CatalogModule,
     OrdersModule,
+    UsersModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

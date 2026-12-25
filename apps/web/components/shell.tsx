@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { session, token } from '../lib/api';
+import { api, session, token } from '../lib/api';
 import { getDict } from '../app/dictionaries';
 import { Logo } from './logo';
 
@@ -54,7 +54,16 @@ export function Shell({ locale, title, requireAuth = true, roles, nav, children 
   }, [requireAuth, locale, router, pathname, qs]);
 
   const allowed = !roles?.length || !me || roles.some((r) => me.roles.includes(r));
-  const body = !ready ? null : allowed ? children : <WrongAccount locale={locale} phone={me?.phone} roles={roles ?? []} />;
+  // Le jeton garde les rôles du jour de la connexion : avant de refuser, on relit ceux donnés depuis par un administrateur.
+  const [rolesChecked, setRolesChecked] = useState(false);
+  useEffect(() => {
+    if (!ready || allowed || rolesChecked) return;
+    api<{ accessToken: string }>('/auth/refresh', { method: 'POST' })
+      .then((r) => { token.set(r.accessToken); const s = session(); if (s) setMe({ phone: s.phone, roles: s.roles ?? [] }); })
+      .catch(() => {})
+      .finally(() => setRolesChecked(true));
+  }, [ready, allowed, rolesChecked]);
+  const body = !ready || (!allowed && !rolesChecked) ? null : allowed ? children : <WrongAccount locale={locale} phone={me?.phone} roles={roles ?? []} />;
   const header = (
     <header className="bg-brand-900 text-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">

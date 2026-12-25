@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import type { Prisma } from '@kheddar/db';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { AuthUser } from '../../common/auth/auth.types';
+import { OPEN_MERCHANT } from '../../common/merchants';
 import type { ProductDto, ProductPatchDto } from './catalog.dto';
 
 const PUBLIC_PRODUCT = {
@@ -19,20 +20,20 @@ export class CatalogService {
   categories() {
     return this.prisma.category.findMany({
       orderBy: [{ position: 'asc' }, { nameFr: 'asc' }],
-      select: { id: true, slug: true, nameFr: true, nameAr: true, emoji: true, _count: { select: { products: { where: { available: true, merchant: { active: true } } } } } },
+      select: { id: true, slug: true, nameFr: true, nameAr: true, emoji: true, _count: { select: { products: { where: { available: true, merchant: OPEN_MERCHANT } } } } },
     });
   }
 
   merchants() {
     return this.prisma.merchant.findMany({
-      where: { active: true },
+      where: OPEN_MERCHANT,
       orderBy: { displayNameFr: 'asc' },
       select: { id: true, displayNameFr: true, displayNameAr: true, zone: true, _count: { select: { products: { where: { available: true } } } } },
     });
   }
 
   products(q: { category?: string; search?: string; merchant?: string; featured?: boolean; promo?: boolean; take?: number }) {
-    const where: Prisma.ProductWhereInput = { available: true, merchant: { active: true } };
+    const where: Prisma.ProductWhereInput = { available: true, merchant: OPEN_MERCHANT };
     if (q.category) where.category = { slug: q.category };
     if (q.merchant) where.merchantId = q.merchant;
     if (q.featured) where.featured = true;
@@ -45,7 +46,7 @@ export class CatalogService {
   }
 
   async product(id: string) {
-    const p = await this.prisma.product.findFirst({ where: { id, merchant: { active: true } }, select: PUBLIC_PRODUCT });
+    const p = await this.prisma.product.findFirst({ where: { id, merchant: OPEN_MERCHANT }, select: PUBLIC_PRODUCT });
     if (!p) throw new NotFoundException();
     return p;
   }

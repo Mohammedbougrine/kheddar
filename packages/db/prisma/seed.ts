@@ -143,7 +143,8 @@ const DEMO: { id: string; owner: string; legalName: string; fr: string; ar: stri
 ];
 
 async function user(phone: string, fullName: string, roles: ('CUSTOMER' | 'MERCHANT' | 'COURIER' | 'ADMIN' | 'HUB')[]) {
-  return prisma.user.upsert({ where: { phone }, update: { fullName, roles: { set: roles } }, create: { phone, fullName, roles } });
+  // Compte existant laissé tel quel : le seed tourne à chaque déploiement et annulerait sinon les changements du back-office.
+  return prisma.user.upsert({ where: { phone }, update: {}, create: { phone, fullName, roles } });
 }
 
 async function demo() {
