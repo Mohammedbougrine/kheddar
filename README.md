@@ -62,3 +62,7 @@ Back-office `/fr/admin/utilisateurs`, API `/v1/admin/users` (ADMIN + TOTP) : rec
 ## Version de test en ligne
 
 Vercel (API, site, aperçu mobile) + Neon (base), gratuits et sans carte bancaire : voir `docs/VERSION-DE-TEST.md`.
+
+## Sauvegarde de la base
+
+Copie chiffrée chaque nuit et procédure de restauration : voir `docs/SAUVEGARDE-BASE.md`.
