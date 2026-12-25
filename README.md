@@ -50,6 +50,10 @@ Toute action admin exige le rôle ADMIN **et** un jeton validé par TOTP (Google
 
 Le commerçant modifie ses prix dans `/marchand?tab=prices` (un par un ou en pourcentage sur plusieurs produits) ; KHEddAR gère ceux de tous les commerçants dans `/admin/prix` (2FA et motif obligatoires). Chaque changement est journalisé dans `ProductPriceChange`, sauf écriture directe en base : toujours passer par `CatalogService`. Une commande passée garde son prix (`OrderItem.unitPriceCents`). À la commande, envoyer `items[].unitPriceCents` (prix affiché au client) : s'il a changé, l'API répond 409 `PRICE_CHANGED` avec les nouveaux prix. Le seed, relancé à chaque déploiement, ne réécrit pas les prix existants.
 
+## Produits
+
+Le commerçant gère les siens dans `/marchand?tab=products` ; KHEddAR gère ceux de tous les commerçants dans `/admin/produits` (2FA). API : `POST /v1/admin/products`, `PATCH /v1/admin/products/:id` (envoyer seulement les champs modifiés ; `note` obligatoire si le prix change). Un produit indisponible disparaît des rayons, de la recherche et de la boutique ; sa fiche reste lisible mais n'est plus commandable, et l'API refuse la commande (`PRODUCT_UNAVAILABLE`). Il n'y a pas de suppression : les commandes passées y font référence. Le seed ne remplit que les boutiques de démonstration vides.
+
 ## Gestion des utilisateurs
 
 Back-office `/fr/admin/utilisateurs`, API `/v1/admin/users` (ADMIN + TOTP) : recherche (téléphone, nom, boutique), filtres par rôle et par état, `POST …/:id/roles {role, granted}`, `POST …/:id/suspend {reason}`, `POST …/:id/reactivate`. Chaque changement est écrit dans `UserEvent`.

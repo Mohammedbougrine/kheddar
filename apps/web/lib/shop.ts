@@ -25,6 +25,10 @@ export function mad(cents: string | number | bigint | null | undefined, locale =
   const s = v.toLocaleString(locale === 'ar' ? 'ar-MA' : 'fr-MA', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
   return locale === 'ar' ? `${s} درهم` : `${s} DH`;
 }
+/** « 12,50 » -> 1250 ; NaN si la saisie n'est pas un montant. */
+export const cents = (v: string) => (/^\d+([.,]\d{1,2})?$/.test(v.trim()) ? Math.round(Number(v.trim().replace(',', '.')) * 100) : NaN);
+/** 1250 -> « 12.5 », pour un champ de saisie. */
+export const priceText = (c: string | null) => (c ? String(n(c) / 100) : '');
 export const pick = (locale: string, fr: string, ar?: string | null) => (locale === 'ar' && ar ? ar : fr);
 
 // ---------- Panier (mono-commerçant, stocké dans le navigateur) ----------

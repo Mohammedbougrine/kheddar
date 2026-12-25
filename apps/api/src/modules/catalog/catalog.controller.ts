@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { CurrentUser, Public, Roles } from '../../common/auth/decorators';
 import type { AuthUser } from '../../common/auth/auth.types';
 import { CatalogService } from './catalog.service';
-import { AdminBulkPriceDto, AdminPriceDto, BulkPriceDto, ProductDto, ProductPatchDto } from './catalog.dto';
+import { AdminBulkPriceDto, AdminPriceDto, AdminProductDto, AdminProductPatchDto, BulkPriceDto, ProductDto, ProductPatchDto } from './catalog.dto';
 
 @Controller()
 export class CatalogController {
@@ -38,11 +38,17 @@ export class CatalogController {
   @Roles('MERCHANT') @Post('merchant/prices/bulk')
   bulk(@CurrentUser() user: AuthUser, @Body() body: BulkPriceDto) { return this.svc.bulkPrices(user, body); }
 
-  /** Back-office : prix de tous les commerçants. */
+  /** Back-office : produits et prix de tous les commerçants. */
   @Roles('ADMIN') @Get('admin/products')
-  adminProducts(@Query('q') search?: string, @Query('merchant') merchant?: string, @Query('page') page?: string) {
-    return this.svc.adminProducts({ search, merchant, page: Math.max(1, Math.trunc(Number(page)) || 1) });
+  adminProducts(@Query('q') search?: string, @Query('merchant') merchant?: string, @Query('category') category?: string, @Query('available') available?: string, @Query('page') page?: string) {
+    return this.svc.adminProducts({ search, merchant, category, available: available === 'true' ? true : available === 'false' ? false : undefined, page: Math.max(1, Math.trunc(Number(page)) || 1) });
   }
+
+  @Roles('ADMIN') @Post('admin/products')
+  adminCreate(@CurrentUser() user: AuthUser, @Body() body: AdminProductDto) { return this.svc.adminCreate(user, body); }
+
+  @Roles('ADMIN') @Patch('admin/products/:id')
+  adminUpdate(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: AdminProductPatchDto) { return this.svc.adminUpdate(user, id, body); }
 
   @Roles('ADMIN') @Get('admin/merchants')
   adminMerchants() { return this.svc.adminMerchants(); }
