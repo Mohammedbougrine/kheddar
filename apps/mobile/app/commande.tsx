@@ -43,7 +43,7 @@ export default function Checkout() {
       const { customerName, addressLine, deliverySlot, note } = form;
       const o = await api<OrderView>('/orders', { body: {
         customerName: customerName.trim(), addressLine: addressLine.trim(), deliverySlot, note: note.trim() || undefined, zone,
-        items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+        items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceCents: l.priceCents })),
       } });
       placed = true;
       AsyncStorage.setItem(CUSTOMER_KEY, JSON.stringify({ customerName, addressLine })).catch(() => {});
@@ -53,6 +53,9 @@ export default function Checkout() {
       if (e instanceof ApiError && e.status === 401) {
         await token.clear();
         router.replace({ pathname: '/login', params: { next: 'checkout' } });
+      } else if (e instanceof ApiError && e.body?.code === 'PRICE_CHANGED') {
+        await refresh().catch(() => {});
+        setError(s.pricesChanged);
       } else setError(posting && !(e instanceof ApiError) ? s.orderUncertain : errorMessage(e, s));
     } finally {
       if (!placed) { sending.current = false; setBusy(false); }
