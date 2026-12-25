@@ -1,0 +1,22 @@
+name: Restauration
+
+on:
+  workflow_dispatch:
+    inputs:
+      sauvegarde:
+        description: Nom de la sauvegarde (ex. kheddar-2026-12-26-02h17), vide pour la plus récente
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  base:
+    uses: Mohammedbougrine/kheddar/.github/workflows/restauration-base.yml@main
+    with:
+      sauvegarde: ${{ inputs.sauvegarde }}
+    secrets:
+      RESTORE_DATABASE_URL: ${{ secrets.RESTORE_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
