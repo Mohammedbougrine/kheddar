@@ -42,6 +42,7 @@ Créer un compte sur https://vercel.com avec **Continue with GitHub** (offre Hob
   - client : n'importe quel autre numéro
 - Parcours complet : client commande → commerçant accepte, prépare, remet à la navette → local réceptionne et confie au livreur → livreur livre et encaisse → local rapproche les espèces.
 - Chaque fusion sur `main` redéploie automatiquement les trois projets.
+- L'aperçu d'une PR ne lance ni les migrations ni les données de départ, pour ne pas modifier la base en ligne avant la fusion. Une PR qui change la base n'a donc une API d'aperçu utilisable que si les aperçus ont leur propre base : dans ce cas seulement, ajouter `PREVIEW_DB_ISOLATED=true` au projet API, **Preview uniquement**.
 
 ## Limites
 - Neon Free : 1 Go, base en veille après 5 min sans activité (réveil en moins d'une seconde), pas d'expiration.
