@@ -24,7 +24,7 @@ export default function CartPage() {
     return (
       <View style={{ padding: 16 }}>
         <Card style={{ alignItems: 'stretch' }}>
-          <T style={{ fontSize: 48, textAlign: 'center' }}>🧺</T>
+          <View style={{ alignItems: 'center' }}><Icon name="cart" size={52} color={colors.primary} /></View>
           <T style={{ textAlign: 'center' }}>{s.emptyCart}</T>
           <Button title={s.continueShopping} variant="accent" onPress={() => router.navigate('/')} />
         </Card>
