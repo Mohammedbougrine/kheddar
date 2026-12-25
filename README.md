@@ -50,6 +50,15 @@ Toute action admin exige le rôle ADMIN **et** un jeton validé par TOTP (Google
 
 Le commerçant modifie ses prix dans `/marchand?tab=prices` (un par un ou en pourcentage sur plusieurs produits) ; KHEddAR gère ceux de tous les commerçants dans `/admin/prix` (2FA et motif obligatoires). Chaque changement est journalisé dans `ProductPriceChange`, sauf écriture directe en base : toujours passer par `CatalogService`. Une commande passée garde son prix (`OrderItem.unitPriceCents`). À la commande, envoyer `items[].unitPriceCents` (prix affiché au client) : s'il a changé, l'API répond 409 `PRICE_CHANGED` avec les nouveaux prix. Le seed, relancé à chaque déploiement, ne réécrit pas les prix existants.
 
+## Gestion des utilisateurs
+
+Back-office `/fr/admin/utilisateurs`, API `/v1/admin/users` (ADMIN + TOTP) : recherche (téléphone, nom, boutique), filtres par rôle et par état, `POST …/:id/roles {role, granted}`, `POST …/:id/suspend {reason}`, `POST …/:id/reactivate`. Chaque changement est écrit dans `UserEvent`.
+
+- Rôles et suspension sont relus en base à chaque appel : l'effet est immédiat, même avec un jeton encore valide.
+- HUB et ADMIN se donnent librement à un compte existant (la personne se connecte une première fois). MERCHANT et COURIER exigent un dossier approuvé ; ils peuvent être retirés puis rendus.
+- Un commerçant dont aucun gérant n'est actif est masqué du catalogue ; un livreur suspendu n'est plus proposé au local.
+- Un administrateur ne peut ni se suspendre ni se retirer le rôle ADMIN : il en reste toujours au moins un.
+
 ## Tests
 
 `pnpm --filter @kheddar/api test` : tests unitaires, plus un parcours complet si `DATABASE_URL` pointe vers une base migrée.
@@ -57,3 +66,7 @@ Le commerçant modifie ses prix dans `/marchand?tab=prices` (un par un ou en pou
 ## Version de test en ligne
 
 Vercel (API, site, aperçu mobile) + Neon (base), gratuits et sans carte bancaire : voir `docs/VERSION-DE-TEST.md`.
+
+## Sauvegarde de la base
+
+Copie chiffrée chaque nuit et procédure de restauration : voir `docs/SAUVEGARDE-BASE.md`.

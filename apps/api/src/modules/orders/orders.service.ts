@@ -4,6 +4,7 @@ import { COD_MAX_CENTS, MIN_ORDER_CENTS, ORDER_TRANSITIONS, canTransition, deliv
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { isAdmin, type AuthUser } from '../../common/auth/auth.types';
+import { OPEN_MERCHANT } from '../../common/merchants';
 import type { CreateOrderDto } from './orders.dto';
 
 const ORDER_VIEW = {
@@ -15,6 +16,9 @@ const ORDER_VIEW = {
   items: { select: { id: true, productId: true, nameSnapshot: true, unitPriceCents: true, quantity: true, product: { select: { unit: true, emoji: true } } } },
   events: { select: { fromStatus: true, toStatus: true, note: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.OrderSelect;
+
+/** Livreur de la flotte KHEddAR, actif, dont le compte n'est ni suspendu ni privé du rôle. */
+const ASSIGNABLE_COURIER = { fleet: 'KHEDDAR', active: true, user: { suspendedAt: null, roles: { has: 'COURIER' } } } satisfies Prisma.CourierWhereInput;
 
 const isHub = (u: AuthUser) => u.roles.includes('HUB') || isAdmin(u);
 
@@ -29,9 +33,10 @@ export class OrdersService {
   async create(user: AuthUser, dto: CreateOrderDto) {
     const qty = new Map<string, number>();
     for (const l of dto.items) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
-    const products = await this.prisma.product.findMany({ where: { id: { in: [...qty.keys()] } }, include: { merchant: true } });
+    const products = await this.prisma.product.findMany({ where: { id: { in: [...qty.keys()] } } });
     if (products.length !== qty.size) throw new BadRequestException({ code: 'PRODUCT_NOT_FOUND', message: 'Un produit du panier n’existe plus' });
-    const unavailable = products.filter((p) => !p.available || !p.merchant.active);
+    const open = new Set((await this.prisma.merchant.findMany({ where: { id: { in: products.map((p) => p.merchantId) }, ...OPEN_MERCHANT }, select: { id: true } })).map((m) => m.id));
+    const unavailable = products.filter((p) => !p.available || !open.has(p.merchantId));
     if (unavailable.length) throw new BadRequestException({ code: 'PRODUCT_UNAVAILABLE', message: `Produit indisponible : ${unavailable.map((p) => p.nameFr).join(', ')}` });
     const merchants = new Set(products.map((p) => p.merchantId));
     if (merchants.size !== 1) throw new BadRequestException({ code: 'MULTI_MERCHANT', message: 'Une commande ne peut contenir que les produits d’un seul commerçant' });
@@ -153,7 +158,7 @@ export class OrdersService {
 
   hubCouriers() {
     return this.prisma.courier.findMany({
-      where: { fleet: 'KHEDDAR', active: true },
+      where: ASSIGNABLE_COURIER,
       select: { id: true, zone: true, vehicle: true, user: { select: { fullName: true, phone: true } }, _count: { select: { deliveries: { where: { status: 'OUT_FOR_DELIVERY' } } } } },
     });
   }
@@ -163,7 +168,7 @@ export class OrdersService {
   }
 
   async hubAssign(user: AuthUser, id: string, courierId: string) {
-    const c = await this.prisma.courier.findFirst({ where: { id: courierId, fleet: 'KHEDDAR', active: true } });
+    const c = await this.prisma.courier.findFirst({ where: { id: courierId, ...ASSIGNABLE_COURIER } });
     if (!c) throw new BadRequestException({ code: 'COURIER', message: 'Livreur KHEddAR introuvable ou inactif' });
     return this.move(id, 'AT_HUB', 'OUT_FOR_DELIVERY', user.sub, { courierId: c.id } as never, 'Confiée au livreur KHEddAR');
   }

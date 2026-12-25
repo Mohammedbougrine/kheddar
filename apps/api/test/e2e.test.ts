@@ -8,6 +8,7 @@ import { randomInt } from 'node:crypto';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
+import { AuthService } from '../src/modules/auth/auth.service';
 import { SMS_PROVIDER, type SmsProvider } from '../src/modules/auth/sms.provider';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { StorageService, type ObjectInfo } from '../src/common/storage/storage.service';
@@ -272,5 +273,78 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
       ['1000', '1300', 'MERCHANT', null], [null, '1000', 'MERCHANT', null],
     ]);
     assert.equal((await call('GET', `/merchant/products/${foreign.id}/prices`, undefined, mt)).status, 404);
+  });
+
+  test('gestion des comptes : recherche, rôles, suspension', async () => {
+    const prisma = app.get(PrismaService);
+    const [adminPhone, hubPhone, ownerPhone, courierPhone] = [rnd(), rnd(), rnd(), rnd()];
+    const admin = await prisma.user.create({ data: { phone: adminPhone, fullName: 'Admin comptes', roles: ['ADMIN'], totpEnabledAt: new Date() } });
+    const adminToken = await app.get(AuthService).sign(admin, true);
+    const hubToken = await login(hubPhone);
+    const hub = await prisma.user.update({ where: { phone: hubPhone }, data: { fullName: `Salma ${hubPhone}` } });
+
+    // Réservé à l'administrateur validé par TOTP.
+    assert.equal((await call('GET', '/admin/users', undefined, hubToken)).status, 403);
+    assert.equal((await call('GET', '/admin/users', undefined, await app.get(AuthService).sign(admin))).body.code, 'MFA_REQUIRED');
+
+    // Recherche par numéro au format local, par nom, et filtres.
+    const find = async (qs: string) => (await call('GET', `/admin/users?${qs}`, undefined, adminToken)).body.items.map((u: any) => u.id);
+    const local = `0${hubPhone.slice(4, 7)} ${hubPhone.slice(7)}`;
+    assert.deepEqual(await find(`q=${encodeURIComponent(local)}`), [hub.id]);
+    assert.deepEqual(await find(`q=${encodeURIComponent(`salma ${hubPhone}`)}`), [hub.id]);
+    assert.deepEqual(await find(`q=${encodeURIComponent(local)}&role=HUB`), []);
+    assert.equal((await call('GET', '/admin/users?role=ROI', undefined, adminToken)).status, 400);
+
+    // Rôle donné puis retiré : effet immédiat avec le même jeton.
+    const role = (id: string, r: string, granted: boolean) => call('POST', `/admin/users/${id}/roles`, { role: r, granted }, adminToken);
+    assert.equal((await call('GET', '/hub/orders', undefined, hubToken)).status, 403);
+    assert.deepEqual((await role(hub.id, 'HUB', true)).body.roles, ['CUSTOMER', 'HUB']);
+    assert.equal((await call('GET', '/hub/orders', undefined, hubToken)).status, 200);
+    assert.equal((await role(hub.id, 'HUB', false)).status, 200);
+    assert.equal((await call('GET', '/hub/orders', undefined, hubToken)).status, 403);
+    // Commerçant et livreur : seulement par un dossier approuvé.
+    assert.equal((await role(hub.id, 'MERCHANT', true)).body.code, 'APPLICATION_REQUIRED');
+    assert.equal((await role(hub.id, 'CUSTOMER', false)).status, 400);
+    // Un administrateur ne peut pas se couper l'accès.
+    assert.equal((await role(admin.id, 'ADMIN', false)).body.code, 'SELF');
+    assert.equal((await call('POST', `/admin/users/${admin.id}/suspend`, { reason: 'x' }, adminToken)).body.code, 'SELF');
+
+    // Suspension du commerçant : motif obligatoire, accès coupé, boutique masquée, puis tout revient.
+    const owner = await prisma.user.create({ data: { phone: ownerPhone, roles: ['CUSTOMER', 'MERCHANT'] } });
+    const shop = await prisma.merchant.create({ data: { legalName: 'S', displayNameFr: `Boutique ${ownerPhone}`, zone: 'RABAT', active: true, members: { create: { userId: owner.id } } } });
+    const product = await prisma.product.create({ data: { merchantId: shop.id, nameFr: 'Miel', priceCents: 10000n } });
+    const ownerToken = await login(ownerPhone);
+    assert.deepEqual(await find(`q=${encodeURIComponent(`boutique ${ownerPhone}`)}`), [owner.id]);
+    assert.equal((await call('POST', `/admin/users/${owner.id}/suspend`, { reason: '  ' }, adminToken)).status, 400);
+    assert.ok((await call('POST', `/admin/users/${owner.id}/suspend`, { reason: 'Impayés' }, adminToken)).body.suspendedAt);
+    assert.equal((await call('GET', '/auth/me', undefined, ownerToken)).body.code, 'ACCOUNT_SUSPENDED');
+    assert.equal((await call('GET', `/products/${product.id}`)).status, 404);
+    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client', deliverySlot: '18:00-21:00', items: [{ productId: product.id, quantity: 1 }] };
+    assert.equal((await call('POST', '/orders', order, hubToken)).body.code, 'PRODUCT_UNAVAILABLE');
+    assert.ok((await find('status=suspended')).includes(owner.id));
+    await prisma.otpChallenge.deleteMany({ where: { phone: ownerPhone } });
+    await call('POST', '/auth/otp/request', { phone: ownerPhone });
+    assert.equal((await call('POST', '/auth/otp/verify', { phone: ownerPhone, code: sms.last.get(ownerPhone) })).body.code, 'ACCOUNT_SUSPENDED');
+    const back = await call('POST', `/admin/users/${owner.id}/reactivate`, undefined, adminToken);
+    assert.deepEqual(back.body.events.map((e: any) => [e.action, e.note, e.actor.phone]), [['REACTIVATED', null, adminPhone], ['SUSPENDED', 'Impayés', adminPhone]]);
+    assert.equal((await call('GET', '/auth/me', undefined, ownerToken)).status, 200);
+    assert.equal((await call('GET', `/products/${product.id}`)).status, 200);
+
+    // Livreur suspendu : n'est plus proposé au local.
+    const cu = await prisma.user.create({ data: { phone: courierPhone, roles: ['COURIER'] } });
+    const courier = await prisma.courier.create({ data: { userId: cu.id, fleet: 'KHEDDAR', zone: 'RABAT', active: true } });
+    const offered = async () => (await call('GET', '/hub/couriers', undefined, adminToken)).body.some((c: any) => c.id === courier.id);
+    assert.equal(await offered(), true);
+    await call('POST', `/admin/users/${cu.id}/suspend`, { reason: 'Absence' }, adminToken);
+    assert.equal(await offered(), false);
+  });
+
+  test('deux administrateurs ne peuvent pas se retirer l’accès mutuellement', async () => {
+    const prisma = app.get(PrismaService);
+    const [a, b] = await Promise.all([rnd(), rnd()].map((phone) => prisma.user.create({ data: { phone, roles: ['ADMIN'], totpEnabledAt: new Date() } })));
+    const [ta, tb] = await Promise.all([a, b].map((u) => app.get(AuthService).sign(u, true)));
+    const revoke = { role: 'ADMIN', granted: false };
+    const results = await Promise.all([call('POST', `/admin/users/${b.id}/roles`, revoke, ta), call('POST', `/admin/users/${a.id}/roles`, revoke, tb)]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 403]);
   });
 });
