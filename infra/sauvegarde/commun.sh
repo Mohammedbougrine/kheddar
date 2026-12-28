@@ -37,3 +37,14 @@ image_pour() {
     *) echo "version PostgreSQL non prévue : $version" >&2; return 1 ;;
   esac
 }
+
+# Rend le SQL d'une sauvegarde restaurable partout :
+# - le schéma public existe déjà dans une base neuve ;
+# - pg_attver est un marqueur interne des versions récentes de PostgreSQL (dont Neon), posé sur les
+#   colonnes modifiées. Un pg_dump plus ancien le recopie et un serveur plus ancien le refuse.
+#   Il ne contient aucune donnée.
+filtrer_sql() {
+  sed -E \
+    -e '/^CREATE SCHEMA public;$/d' \
+    -e '/^ALTER TABLE ONLY .+ ALTER COLUMN .+ SET \(pg_attver=[0-9]+\);$/d'
+}

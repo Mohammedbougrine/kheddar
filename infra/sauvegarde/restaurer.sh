@@ -21,11 +21,10 @@ TABLES="$(sql "select count(*) from pg_tables where schemaname = 'public' and ta
 gpg_phrase --decrypt "$FICHIER" > /dev/null || erreur "déchiffrement impossible : phrase secrète fausse ou fichier abîmé."
 
 sql 'create extension if not exists postgis'
-# Le schéma public existe déjà dans une base neuve : on retire sa création. Tout le reste passe
-# dans une seule transaction, donc soit la restauration est complète, soit la base reste vide.
+# Une seule transaction : soit la restauration est complète, soit la base reste vide.
 gpg_phrase --decrypt "$FICHIER" \
   | pg pg_restore --no-owner --no-acl --file=- \
-  | sed -E '/^CREATE SCHEMA public;$/d' \
+  | filtrer_sql \
   | pg psql "$URL" -X -q -v ON_ERROR_STOP=1 --single-transaction > /dev/null
 
 echo "Contenu restauré :"
