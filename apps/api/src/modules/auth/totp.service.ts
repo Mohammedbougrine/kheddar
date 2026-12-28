@@ -3,6 +3,15 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { open, seal } from '../../common/crypto/secret-box';
 import { generateSecret, otpauthUrl, verifyTotp } from '../../common/crypto/totp';
 
+/** Date et heure du Maroc, par ex. « 28/12 15:22:05 ». */
+export function setupStamp(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${get('day')}/${get('month')} ${get('hour')}:${get('minute')}:${get('second')}`;
+}
+
 /** 2e facteur TOTP, obligatoire pour toute action du back-office. */
 @Injectable()
 export class TotpService {
@@ -14,7 +23,9 @@ export class TotpService {
     if (user.totpEnabledAt) throw new BadRequestException('2FA déjà activée');
     const secret = generateSecret();
     await this.prisma.user.update({ where: { id: userId }, data: { totpSecretEnc: seal(secret) } });
-    return { secret, otpauthUrl: otpauthUrl(secret, user.phone) };
+    // Chaque configuration remplace la clé : l'heure dans le nom distingue la bonne entrée des anciennes.
+    const account = `${user.phone} (${setupStamp()})`;
+    return { secret, account, otpauthUrl: otpauthUrl(secret, account) };
   }
 
   async enable(userId: string, code: string) {

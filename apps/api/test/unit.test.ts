@@ -18,6 +18,7 @@ test('champs obligatoires des dossiers', () => {
 });
 
 import { base32Decode, base32Encode, hotp, verifyTotp } from '../src/common/crypto/totp';
+import { setupStamp } from '../src/modules/auth/totp.service';
 import { open, seal } from '../src/common/crypto/secret-box';
 
 test('TOTP conforme RFC 6238 (vecteur T=59s)', () => {
@@ -26,6 +27,11 @@ test('TOTP conforme RFC 6238 (vecteur T=59s)', () => {
   assert.equal(hotp(secret, 1), '287082');
   assert.equal(verifyTotp(secret, '287082', 59_000), 1);
   assert.equal(verifyTotp(secret, '000000', 59_000), null);
+});
+
+test('nom de l’entrée 2FA daté à l’heure du Maroc', () => {
+  assert.match(setupStamp(new Date('2026-12-28T14:22:05Z')), /^28\/12 1[45]:22:05$/);
+  assert.notEqual(setupStamp(new Date('2026-12-28T14:22:05Z')), setupStamp(new Date('2026-12-28T14:22:06Z')));
 });
 
 test('chiffrement des secrets', () => {

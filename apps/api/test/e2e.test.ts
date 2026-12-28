@@ -92,6 +92,7 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     assert.equal(blocked.body.code, 'MFA_REQUIRED');
     const setup = await call('POST', '/auth/totp/setup', undefined, adminNoMfa);
     assert.match(setup.body.otpauthUrl, /^otpauth:\/\/totp\/KHEddAR/);
+    assert.ok(decodeURIComponent(setup.body.otpauthUrl).includes(setup.body.account));
     const code = hotp(setup.body.secret, currentStep());
     const enabled = await call('POST', '/auth/totp/enable', { code }, adminNoMfa);
     assert.equal(enabled.status, 200);
