@@ -27,6 +27,12 @@ gpg_phrase() {
     3< <(printf '%s' "$BACKUP_PASSPHRASE")
 }
 
+# Chiffre l'entrée standard vers un fichier, écrit d'un seul coup une fois complet.
+chiffrer() {
+  gpg_phrase --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+    --compress-algo "${COMPRESSION:-zlib}" --output "$1.partiel" && mv "$1.partiel" "$1"
+}
+
 # Image Docker PostGIS de la même version majeure que le serveur (utilisée par les workflows).
 image_pour() {
   local version

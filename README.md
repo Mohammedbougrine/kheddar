@@ -73,4 +73,4 @@ Vercel (API, site, aperçu mobile) + Neon (base), gratuits et sans carte bancair
 
 ## Sauvegarde de la base
 
-Copie chiffrée chaque nuit et procédure de restauration : voir `docs/SAUVEGARDE-BASE.md`.
+Copie chiffrée une fois par jour (PostgreSQL, SQL, Excel), page « Sauvegardes » du back-office et procédure de restauration : voir `docs/SAUVEGARDE-BASE.md`.

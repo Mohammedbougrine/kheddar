@@ -98,6 +98,7 @@ model User {
   applications        PartnerApplication[]
   events              UserEvent[]          @relation("UserEvents")
   actions             UserEvent[]          @relation("UserActions")
+  backupEvents        BackupEvent[]
 }
 
 enum UserAction {
@@ -120,6 +121,24 @@ model UserEvent {
   createdAt DateTime   @default(now())
 
   @@index([userId, createdAt])
+}
+
+enum BackupAction {
+  STARTED
+  DOWNLOADED
+}
+
+/// Journal des sauvegardes : qui en a lancé une, qui a téléchargé quel fichier.
+model BackupEvent {
+  id        String       @id @default(uuid())
+  actorId   String
+  actor     User         @relation(fields: [actorId], references: [id])
+  action    BackupAction
+  /// Fichier téléchargé, ex. « kheddar-2026-12-28-14h52.xlsx ».
+  file      String?
+  createdAt DateTime     @default(now())
+
+  @@index([createdAt])
 }
 
 model OtpChallenge {

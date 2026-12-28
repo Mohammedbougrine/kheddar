@@ -8,7 +8,7 @@ source "$ICI/commun.sh"
 SOURCE="$(url_directe "$DATABASE_URL")"
 COPIE="$(printf '%s' "$SOURCE" | sed -E 's#(://[^/]+/)[^?]+#\1kheddar_copie#')"
 TMP="$(mktemp -d)"
-trap 'psql "$SOURCE" -X -q -c "drop database if exists kheddar_copie" || true; rm -rf "$TMP"' EXIT
+trap 'psql "$SOURCE" -X -q -c "drop database if exists kheddar_copie" -c "drop database if exists kheddar_copie_sql" || true; rm -rf "$TMP"' EXIT
 export BACKUP_PASSPHRASE="phrase de test assez longue"
 psql "$SOURCE" -X -q -c 'drop database if exists kheddar_copie' -c 'create database kheddar_copie'
 
@@ -33,6 +33,25 @@ echo "4. comparaison du contenu et de la structure"
 contenu() { pg_dump "$1" --schema=public --no-owner --no-acl --exclude-table-data='public."OtpChallenge"' | filtrer_sql | grep -vE '^\\(un)?restrict ' | LC_ALL=C sort; }
 diff <(contenu "$SOURCE") <(contenu "$COPIE") > "$TMP/diff" || { head -20 "$TMP/diff"; erreur "la copie diffère de l'original"; }
 
-echo "5. une base non vide est refusée"
+echo "5. formats SQL et Excel"
+DATABASE_URL="$COPIE" "$ICI/exporter.sh" "$TMP/base.dump.gpg" "$TMP/base.sql.gpg" "$TMP/base.xlsx.gpg"
+DEPUIS_SQL="${COPIE/kheddar_copie/kheddar_copie_sql}"
+psql "$SOURCE" -X -q -c 'drop database if exists kheddar_copie_sql' -c 'create database kheddar_copie_sql'
+gpg_phrase --decrypt "$TMP/base.sql.gpg" | psql "$DEPUIS_SQL" -X -q -v ON_ERROR_STOP=1 --single-transaction > /dev/null
+diff <(contenu "$SOURCE") <(contenu "$DEPUIS_SQL") > "$TMP/diff" || { head -20 "$TMP/diff"; erreur "le fichier SQL diffère de l'original"; }
+gpg_phrase --decrypt "$TMP/base.xlsx.gpg" > "$TMP/base.xlsx"
+python3 - "$TMP/base.xlsx" "$(psql "$SOURCE" -X -At -c 'select count(*) from "Product"')" <<'PY'
+import re, sys, zipfile
+import xml.etree.ElementTree as ET
+z = zipfile.ZipFile(sys.argv[1])
+noms = re.findall(r'<sheet name="([^"]+)"', z.read("xl/workbook.xml").decode())
+feuilles = {n: ET.fromstring(z.read(f"xl/worksheets/sheet{i}.xml")) for i, n in enumerate(noms, 1)}
+lignes = len(feuilles["Produits"].findall(".//{*}row")) - 1
+assert lignes == int(sys.argv[2]), f"{lignes} produits dans Excel, {sys.argv[2]} dans la base"
+tout = b"".join(z.read(n) for n in z.namelist())
+assert b"totpSecretEnc" not in tout and "OtpChallenge" not in noms, "donnée secrète dans le fichier Excel"
+PY
+
+echo "6. une base non vide est refusée"
 if DATABASE_URL="$COPIE" "$ICI/restaurer.sh" "$TMP/base.dump.gpg" 2>/dev/null; then erreur "une base non vide a été écrasée"; fi
 echo "Sauvegarde et restauration : OK"

@@ -18,6 +18,30 @@ Pourquoi un dépôt séparé : `kheddar` est public, et les fichiers produits pa
 3. **Conserver la phrase secrète dans un gestionnaire de mots de passe.** Sans elle, les sauvegardes sont définitivement illisibles, et GitHub ne la réaffiche jamais.
 4. **Actions → Sauvegarde → Run workflow** pour lancer la première sauvegarde. Elle doit finir en vert.
 
+## Page « Sauvegardes » du back-office
+
+Réservée aux administrateurs avec double authentification. Elle affiche les sauvegardes et leur état, permet d'en lancer une et de télécharger chaque copie dans trois formats :
+
+| Format | Usage |
+|---|---|
+| Excel (`.xlsx`) | Consulter les données, une feuille par table. Sans les codes de connexion ni les secrets de double authentification |
+| SQL (`.sql`) | Copie complète en texte |
+| PostgreSQL (`.dump`) | Copie complète, avec `pg_restore` |
+
+Les sauvegardes faites avant l'ajout de cette page n'existent qu'au format PostgreSQL.
+
+La phrase secrète est demandée à chaque téléchargement. Le fichier est déchiffré dans le navigateur : la phrase n'est jamais envoyée au serveur. Chaque lancement et chaque téléchargement est inscrit au journal, avec son auteur. La page ne permet pas de restaurer : elle renvoie vers la procédure ci-dessous.
+
+### Ajouter la clé GitHub
+
+1. GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. **Repository access → Only select repositories** : `kheddar-sauvegardes`, et lui seul.
+3. **Permissions → Repository permissions → Actions : Read and write**. Rien d'autre.
+4. **Expiration** : un an au plus. À l'échéance, la page affiche que la clé est expirée ; refaire ces étapes.
+5. Vercel → projet `kheddar-api` → **Settings → Environment Variables** : ajouter `BACKUP_GITHUB_TOKEN`, pour **Production** seulement, puis **Redeploy**.
+
+La clé ne doit figurer ni dans le code, ni dans une conversation.
+
 ## Restaurer
 
 Une restauration se fait toujours dans une base **neuve et vide**. Le script refuse une base qui contient déjà des tables : la base actuelle n'est jamais écrasée.
@@ -43,5 +67,5 @@ DATABASE_URL='<base vide>' BACKUP_PASSPHRASE='<phrase secrète>' infra/sauvegard
 ## Limites
 
 - L’heure n’est pas garantie : elle est demandée pour 2 h 17 GMT, mais GitHub la lance souvent plusieurs heures plus tard. On peut donc perdre un peu plus de 24 heures de données. Avant le lancement réel, il faudra une offre avec retour en arrière continu.
-- GitHub Free offre 500 Mo de stockage pour les fichiers d'un dépôt privé, soit environ 12 Mo par sauvegarde avec cette conservation. Au-delà, réduire la conservation ou changer de stockage.
+- GitHub Free offre 500 Mo de stockage pour les fichiers d'un dépôt privé, soit environ 12 Mo par sauvegarde (les trois formats réunis) avec cette conservation. Au-delà, réduire la conservation ou changer de stockage.
 - Si `kheddar` devient privé, il faudra donner au dépôt des sauvegardes l'accès à ses workflows et à son code.

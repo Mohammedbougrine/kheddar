@@ -65,3 +65,25 @@ jobs:
           docker run -d --name verif -p 127.0.0.1:5433:5432 -e POSTGRES_PASSWORD=verif -e POSTGRES_DB=verif "$PG_IMAGE" > /dev/null
           for _ in $(seq 60); do pg_isready -q -h 127.0.0.1 -p 5433 && break; sleep 1; done
           infra/sauvegarde/restaurer.sh "$RUNNER_TEMP/$NOM.dump.gpg" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Produire les formats SQL et Excel
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PG_IMAGE: ${{ steps.sauvegarde.outputs.image }}
+          NOM: ${{ steps.sauvegarde.outputs.nom }}
+          DATABASE_URL: postgresql://postgres:verif@127.0.0.1:5433/verif
+        run: infra/sauvegarde/exporter.sh "$RUNNER_TEMP/$NOM.dump.gpg" "$RUNNER_TEMP/$NOM.sql.gpg" "$RUNNER_TEMP/$NOM.xlsx.gpg"
+      # Les préfixes « sql- » et « excel- » sont lus par le back-office (apps/api, module backups).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sql-${{ steps.sauvegarde.outputs.nom }}
+          path: ${{ runner.temp }}/${{ steps.sauvegarde.outputs.nom }}.sql.gpg
+          retention-days: ${{ steps.sauvegarde.outputs.jours }}
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: excel-${{ steps.sauvegarde.outputs.nom }}
+          path: ${{ runner.temp }}/${{ steps.sauvegarde.outputs.nom }}.xlsx.gpg
+          retention-days: ${{ steps.sauvegarde.outputs.jours }}
+          compression-level: 0
+          if-no-files-found: error
