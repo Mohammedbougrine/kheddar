@@ -1,10 +1,10 @@
 # Sauvegarde de la base de données
 
-Chaque nuit vers 3 h 17 (heure du Maroc), la base est copiée, chiffrée (AES-256) et rangée dans le dépôt GitHub **privé** `kheddar-sauvegardes`. La copie est ensuite restaurée dans une base jetable pour vérifier qu'elle fonctionne. En cas d'échec, GitHub envoie un e-mail. Tout est gratuit et sans carte bancaire.
+Une fois par jour, la base est copiée, chiffrée (AES-256) et rangée dans le dépôt GitHub **privé** `kheddar-sauvegardes`. La copie est ensuite restaurée dans une base jetable pour vérifier qu'elle fonctionne. En cas d'échec, GitHub envoie un e-mail. Tout est gratuit et sans carte bancaire.
 
 | Sauvegarde | Conservée |
 |---|---|
-| Chaque nuit | 30 jours |
+| Chaque jour | 30 jours |
 | Celle du dimanche | 90 jours |
 
 Pourquoi un dépôt séparé : `kheddar` est public, et les fichiers produits par ses workflows seraient téléchargeables par n'importe quel compte GitHub. Neon Free, de son côté, ne permet de revenir en arrière que de 6 heures.
@@ -42,6 +42,6 @@ DATABASE_URL='<base vide>' BACKUP_PASSPHRASE='<phrase secrète>' infra/sauvegard
 
 ## Limites
 
-- On peut perdre jusqu'à 24 heures de données. Avant le lancement réel, il faudra une offre avec retour en arrière continu.
+- L’heure n’est pas garantie : elle est demandée pour 2 h 17 GMT, mais GitHub la lance souvent plusieurs heures plus tard. On peut donc perdre un peu plus de 24 heures de données. Avant le lancement réel, il faudra une offre avec retour en arrière continu.
 - GitHub Free offre 500 Mo de stockage pour les fichiers d'un dépôt privé, soit environ 12 Mo par sauvegarde avec cette conservation. Au-delà, réduire la conservation ou changer de stockage.
 - Si `kheddar` devient privé, il faudra donner au dépôt des sauvegardes l'accès à ses workflows et à son code.

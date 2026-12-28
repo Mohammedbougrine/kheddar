@@ -12,6 +12,11 @@ trap 'psql "$SOURCE" -X -q -c "drop database if exists kheddar_copie" || true; r
 export BACKUP_PASSPHRASE="phrase de test assez longue"
 psql "$SOURCE" -X -q -c 'drop database if exists kheddar_copie' -c 'create database kheddar_copie'
 
+echo "0. le marqueur interne pg_attver est retiré, et lui seul"
+attendu='ALTER TABLE ONLY public."User" ALTER COLUMN phone SET (n_distinct=5);'
+obtenu="$(printf '%s\n' 'ALTER TABLE ONLY public."User" ALTER COLUMN phone SET (pg_attver=67366856);' "$attendu" | filtrer_sql)"
+[ "$obtenu" = "$attendu" ] || erreur "filtre pg_attver incorrect : $obtenu"
+
 echo "1. sauvegarde"
 "$ICI/sauvegarder.sh" "$TMP/base.dump.gpg"
 if LC_ALL=C grep -aqE 'PGDMP|\+212' "$TMP/base.dump.gpg"; then erreur "données lisibles dans le fichier chiffré"; fi
@@ -25,7 +30,7 @@ echo "3. restauration dans une base vide"
 DATABASE_URL="$COPIE" "$ICI/restaurer.sh" "$TMP/base.dump.gpg"
 
 echo "4. comparaison du contenu et de la structure"
-contenu() { pg_dump "$1" --schema=public --no-owner --no-acl --exclude-table-data='public."OtpChallenge"' | grep -vE '^\\(un)?restrict |^CREATE SCHEMA public;' | LC_ALL=C sort; }
+contenu() { pg_dump "$1" --schema=public --no-owner --no-acl --exclude-table-data='public."OtpChallenge"' | filtrer_sql | grep -vE '^\\(un)?restrict ' | LC_ALL=C sort; }
 diff <(contenu "$SOURCE") <(contenu "$COPIE") > "$TMP/diff" || { head -20 "$TMP/diff"; erreur "la copie diffère de l'original"; }
 
 echo "5. une base non vide est refusée"
