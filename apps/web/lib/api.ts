@@ -45,16 +45,24 @@ async function reach(base: string, path: string, run: () => Promise<Response>): 
   }
 }
 
-export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function request(path: string, init: { method?: string; body?: unknown } = {}): Promise<Response> {
   const t = token.get();
   const res = await reach(BASE, path, () => fetch(`${BASE}/v1${path}`, {
     method: init.method ?? (init.body ? 'POST' : 'GET'),
     headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   }));
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, body);
-  return body as T;
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return res;
+}
+
+export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  return (await (await request(path, init)).json().catch(() => null)) as T;
+}
+
+/** Contenu binaire d'un fichier servi par l'API. */
+export async function apiFile(path: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await request(path)).arrayBuffer());
 }
 
 /** Envoi d'une pièce : lien signé, PUT direct vers le stockage, confirmation. */

@@ -25,3 +25,4 @@ export const IconMinus = (p: { size?: number }) => <I {...p} d="M5 12h14" />;
 export const IconTrash = (p: { size?: number }) => <I {...p} d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />;
 export const IconCheck = (p: { size?: number }) => <I {...p} d="M5 12l5 5L20 7" />;
 export const IconTag = (p: { size?: number }) => <I {...p} d="M3 12V4h8l10 10-8 8zM7.5 8.5v.01" />;
+export const IconDatabase = (p: { size?: number }) => <I {...p} d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />;
