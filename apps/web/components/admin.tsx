@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { api, session, token } from '../lib/api';
+import { api, ApiError, session, token } from '../lib/api';
 import { getDict, type Dict } from '../app/dictionaries';
 import { getPriceDict } from '../lib/price-i18n';
 import { getProductsDict } from '../lib/products-i18n';
@@ -13,7 +13,7 @@ import { Button, Card, ErrorText, Field } from './ui';
 /** Porte 2FA : configuration la première fois, puis code à chaque session. */
 function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [setup, setSetup] = useState<{ secret: string; account?: string; otpauthUrl: string } | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +28,8 @@ function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
       token.set(r.accessToken);
       onDone();
     } catch (e) {
-      setError((e as Error).message);
+      const wrongCode = !enabled && e instanceof ApiError && e.body?.message === 'Code invalide';
+      setError(wrongCode ? t.mfaWrongCode : (e as Error).message);
     }
   }
 
@@ -47,6 +48,7 @@ function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
             <p>{t.mfaManual}</p>
             <p dir="ltr" className="select-all break-all font-mono">{setup.secret}</p>
           </div>
+          {setup.account && <p>{t.mfaEntry} <strong dir="ltr" className="inline-block">{setup.account}</strong></p>}
         </div>
       )}
       {(enabled || setup) && (
