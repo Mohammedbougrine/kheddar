@@ -36,6 +36,7 @@ const BADGE: Record<string, [string, string]> = {
   DRAFT: ['#f1f5f9', '#334155'], SUBMITTED: ['#e0f2fe', '#075985'], UNDER_REVIEW: ['#fef3c7', '#92400e'],
   NEEDS_CORRECTION: ['#ffedd5', '#9a3412'], APPROVED: ['#dff3e7', '#05522f'], REJECTED: ['#fee2e2', '#991b1b'],
   SUSPENDED: ['#fee2e2', '#991b1b'], CLOSED: ['#f1f5f9', '#64748b'],
+  PENDING: ['#fef3c7', '#92400e'], VERIFIED: ['#dff3e7', '#05522f'],
 };
 
 export function Badge({ status, label }: { status: string; label: string }) {

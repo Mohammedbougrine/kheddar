@@ -99,6 +99,7 @@ model User {
   events              UserEvent[]          @relation("UserEvents")
   actions             UserEvent[]          @relation("UserActions")
   backupEvents        BackupEvent[]
+  company             Company?
 }
 
 enum UserAction {
@@ -106,6 +107,40 @@ enum UserAction {
   ROLE_REVOKED
   SUSPENDED
   REACTIVATED
+  COMPANY_SUBMITTED
+  COMPANY_VERIFIED
+  COMPANY_CORRECTION
+}
+
+enum CompanyStatus {
+  PENDING
+  VERIFIED
+  NEEDS_CORRECTION
+}
+
+/// Entreprise cliente (achat professionnel), une par compte. À ne pas confondre avec Merchant, qui vend.
+model Company {
+  id            String        @id @default(uuid())
+  userId        String        @unique
+  user          User          @relation(fields: [userId], references: [id])
+  legalName     String
+  /// Identifiant commun de l'entreprise, 15 chiffres. Pas unique : plusieurs acheteurs d'une même société sont possibles.
+  ice           String
+  headOffice    String
+  city          String
+  tradeRegister String?
+  taxId         String?
+  contactName   String
+  email         String?
+  status        CompanyStatus @default(PENDING)
+  /// Ce que KHEddAR demande de corriger.
+  reviewNote    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([ice])
 }
 
 /// Journal immuable de la gestion des comptes (audit).

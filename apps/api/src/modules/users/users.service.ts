@@ -20,6 +20,7 @@ const USER_DETAIL = {
   email: true, suspendedReason: true, totpEnabledAt: true,
   courier: { select: { id: true, zone: true, vehicle: true, active: true, fleet: true, _count: { select: { deliveries: { where: { status: 'OUT_FOR_DELIVERY' } } } } } },
   _count: { select: { orders: true } },
+  company: { select: { legalName: true, ice: true } },
   events: {
     select: { id: true, action: true, role: true, note: true, createdAt: true, actor: { select: { phone: true, fullName: true } } },
     orderBy: { createdAt: 'desc' }, take: 50,

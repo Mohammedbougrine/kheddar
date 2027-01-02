@@ -9,6 +9,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { UsersModule } from './modules/users/users.module';
 import { BackupsModule } from './modules/backups/backups.module';
+import { CompaniesModule } from './modules/companies/companies.module';
 import { PrismaModule } from './common/prisma/prisma.service';
 import { AuthGuard } from './common/auth/auth.guard';
 import { StorageModule } from './common/storage/storage.service';
@@ -29,6 +30,7 @@ import { StorageModule } from './common/storage/storage.service';
     OrdersModule,
     UsersModule,
     BackupsModule,
+    CompaniesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

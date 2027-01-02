@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
-import { ZONE_LABELS } from '@kheddar/shared';
+import { companyText, ZONE_LABELS } from '@kheddar/shared';
 import { api } from '../../lib/api';
 import { pick, type MerchantRef, type Product } from '../../lib/shop';
 import { CATEGORY_PHOTOS, HERO_PHOTOS, photo } from '../../lib/photos';
@@ -104,6 +104,11 @@ export default function Home({ params }: { params: Promise<{ locale: string }> }
               </div>
             ))}
           </div>
+        </section>
+
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
+          <div className="max-w-2xl"><h2 className="text-2xl font-extrabold text-brand-950">{companyText(locale).title}</h2><p className="mt-1 text-slate-600">{companyText(locale).intro}</p></div>
+          <Link href={`/${locale}/entreprise`} className="rounded-xl bg-brand-700 px-5 py-3 font-semibold text-white hover:bg-brand-800">{companyText(locale).start}</Link>
         </section>
 
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-brand-900 p-6 text-white sm:p-8">

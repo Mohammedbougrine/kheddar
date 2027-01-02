@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { companyText } from '@kheddar/shared';
 import { api, session } from '../../../lib/api';
 import { mad, pick, type OrderView } from '../../../lib/shop';
 import { getShop } from '../../../lib/shop-i18n';
@@ -20,7 +21,10 @@ export default function OrdersPage({ params }: { params: Promise<{ locale: strin
   return (
     <StoreLayout locale={locale}>
       <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
-        <h1 className="mb-4 text-2xl font-extrabold text-brand-950">{t.myOrders}</h1>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold text-brand-950">{t.myOrders}</h1>
+          <Link href={`/${locale}/entreprise`} className="rounded-xl border border-brand-700/30 bg-white px-4 py-2.5 text-sm font-semibold text-brand-900 hover:bg-brand-50">{companyText(locale).title}</Link>
+        </div>
         {orders && !orders.length && <p className="rounded-2xl bg-white p-6 text-slate-600">{t.noOrders}</p>}
         <ul className="space-y-3">
           {orders?.map((o) => (

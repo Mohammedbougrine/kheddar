@@ -15,6 +15,7 @@ type Row = {
 type UserEvent = { id: string; action: string; role: Role | null; note: string | null; createdAt: string; actor: { phone: string; fullName: string | null } };
 type Detail = Row & {
   suspendedReason: string | null; totpEnabledAt: string | null; events: UserEvent[]; _count: { orders: number };
+  company: { legalName: string; ice: string } | null;
   courier: { zone: string; vehicle: string | null; _count: { deliveries: number } } | null;
 };
 type Page = { items: Row[]; total: number; page: number; pageSize: number };
@@ -63,6 +64,7 @@ function UserDetail({ user, t, locale, onChange }: { user: Detail; t: UsersDict;
     [t.createdAt, when(user.createdAt, locale)],
     [t.orders, user._count.orders],
     ...user.merchantMemberships.map(({ merchant: m }): [string, React.ReactNode] => [t.shop, `${(L === 'ar' && m.displayNameAr) || m.displayNameFr}${m.active ? '' : ` (${t.shopInactive})`}`]),
+    ...(user.company ? [[t.company, `${user.company.legalName} (ICE ${user.company.ice})`]] as [string, React.ReactNode][] : []),
     ...(user.courier ? [[t.zone, ZONE_LABELS[user.courier.zone as keyof typeof ZONE_LABELS]?.[L]], [t.vehicle, user.courier.vehicle || '—']] as [string, React.ReactNode][] : []),
     ...(user.roles.includes('ADMIN') ? [[t.mfa, user.totpEnabledAt ? t.mfaOn : t.mfaOff]] as [string, React.ReactNode][] : []),
   ];

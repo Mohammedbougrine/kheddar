@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { I18nManager, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { I18nProvider, useI18n } from '../lib/i18n';
+import { companyText } from '@kheddar/shared';
 import { ShopProvider } from '../lib/shop';
 
 // L'app gère elle-même le sens de lecture selon la langue choisie. Sans cela, un téléphone réglé
@@ -13,7 +14,7 @@ if (Platform.OS !== 'web') I18nManager.allowRTL(false);
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
 function Nav() {
-  const { t, s } = useI18n();
+  const { t, s, lang } = useI18n();
   return (
     <Stack screenOptions={{ headerTitleStyle: { fontWeight: '700' }, headerStyle: { backgroundColor: '#033c24' }, headerTintColor: '#fff', headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: '#f2f8f4' } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -24,6 +25,7 @@ function Nav() {
       <Stack.Screen name="commande" options={{ title: s.checkoutTitle }} />
       <Stack.Screen name="commandes/[id]" options={{ title: s.orderNo }} />
       <Stack.Screen name="login" options={{ title: t.login }} />
+      <Stack.Screen name="entreprise" options={{ title: companyText(lang).title }} />
       <Stack.Screen name="partner" options={{ title: t.myApplications }} />
     </Stack>
   );

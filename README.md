@@ -46,6 +46,10 @@ Toute action admin exige le rôle ADMIN **et** un jeton validé par TOTP (Google
 
 `POST /v1/partner-applications` (DRAFT) → `PATCH` pour compléter → transition `SUBMITTED` → back-office (rôle ADMIN) : `UNDER_REVIEW`, `APPROVED`, `NEEDS_CORRECTION` (motif), `REJECTED` (motif), `SUSPENDED` (motif). Pièces justificatives (PDF, JPEG, PNG, 10 Mo max) : `POST …/documents/upload-url` → envoi du fichier en PUT sur le lien signé → `POST …/documents` pour confirmer (l'API vérifie le fichier dans le stockage). Lecture par lien signé de 2 min (demandeur ou admin). Le bucket doit être privé avec chiffrement par défaut activé. L'approbation crée le commerçant (avec sa boutique) ou le livreur et ajoute le rôle. Chaque changement est journalisé.
 
+## Comptes entreprise (clients professionnels)
+
+Un client inscrit son entreprise (nom, ICE, siège, RC et IF facultatifs) sur `/entreprise` ou dans l'onglet Compte de l'app : `GET` et `PUT /v1/companies/mine`. Une entreprise par compte. KHEddAR la vérifie dans `/admin/entreprises` (2FA) : `GET /v1/admin/companies`, `POST /v1/admin/companies/:id/review {status: VERIFIED | NEEDS_CORRECTION, updatedAt, note}`. Toute modification par le client relance la vérification. La vérification ne bloque pas les commandes. L'ICE doit avoir 15 chiffres ; une clé de contrôle fausse ou un ICE déjà déclaré par un autre compte est signalé, sans blocage. `Company` désigne toujours un acheteur ; le vendeur est `Merchant`.
+
 ## Prix
 
 Le commerçant modifie ses prix dans `/marchand?tab=prices` (un par un ou en pourcentage sur plusieurs produits) ; KHEddAR gère ceux de tous les commerçants dans `/admin/prix` (2FA et motif obligatoires). Chaque changement est journalisé dans `ProductPriceChange`, sauf écriture directe en base : toujours passer par `CatalogService`. Une commande passée garde son prix (`OrderItem.unitPriceCents`). À la commande, envoyer `items[].unitPriceCents` (prix affiché au client) : s'il a changé, l'API répond 409 `PRICE_CHANGED` avec les nouveaux prix. Le seed, relancé à chaque déploiement, ne réécrit pas les prix existants.

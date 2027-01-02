@@ -60,6 +60,10 @@ const fr = {
   'a.ROLE_REVOKED': 'Rôle retiré',
   'a.SUSPENDED': 'Compte suspendu',
   'a.REACTIVATED': 'Compte réactivé',
+  'a.COMPANY_SUBMITTED': 'Informations de l’entreprise envoyées',
+  'a.COMPANY_VERIFIED': 'Entreprise vérifiée',
+  'a.COMPANY_CORRECTION': 'Correction demandée à l’entreprise',
+  company: 'Entreprise',
 };
 export type UsersDict = typeof fr;
 
@@ -125,6 +129,10 @@ const ar: UsersDict = {
   'a.ROLE_REVOKED': 'سُحب الدور',
   'a.SUSPENDED': 'أُوقف الحساب',
   'a.REACTIVATED': 'أُعيد تفعيل الحساب',
+  'a.COMPANY_SUBMITTED': 'أُرسلت معلومات الشركة',
+  'a.COMPANY_VERIFIED': 'تم التحقق من الشركة',
+  'a.COMPANY_CORRECTION': 'طُلب تصحيح معلومات الشركة',
+  company: 'الشركة',
 };
 
 export const getUsersDict = (locale: string): UsersDict => (locale === 'ar' ? ar : fr);
