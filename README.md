@@ -2,6 +2,8 @@
 
 Marketplace multi-commerçants avec livraison à domicile (Témara, Rabat, Salé, Kénitra). MAD, français/arabe, paiement à la livraison.
 
+Ce que chaque version apporte : voir `docs/VERSIONS.md`.
+
 ## Structure
 
 ```
@@ -13,7 +15,7 @@ packages/
   shared/   statuts, transitions, rôles, zones, montants (centimes MAD)
   db/       schéma Prisma (PostgreSQL + PostGIS)
 infra/      docker-compose de dev (PostGIS, Redis, MinIO)
-docs/       plan des lots
+docs/       plan des lots, journal des versions, guides
 ```
 
 ## Démarrer
