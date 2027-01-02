@@ -6,7 +6,8 @@ import { token } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { cartSubtotal, mad, pick, useShop } from '../../lib/shop';
 import { Icon } from '../../components/icons';
-import { Card, CartTotals, FreeDeliveryBar, ProductImage, QtyStepper, ZonePicker } from '../../components/shop';
+import { Card, CartTotals, FreeDeliveryBar, ProductImage, QtyStepper } from '../../components/shop';
+import { PlaceBar } from '../../components/place';
 import { Button, Row, T, colors } from '../../components/ui';
 
 export default function CartPage() {
@@ -58,7 +59,7 @@ export default function CartPage() {
       </Card>
       <Card>
         <T style={{ fontWeight: '600' }}>{s.deliverTo}</T>
-        <ZonePicker />
+        <PlaceBar />
         <FreeDeliveryBar />
         <CartTotals />
         {problem && <T style={{ color: colors.danger, fontSize: 14 }}>{problem}</T>}

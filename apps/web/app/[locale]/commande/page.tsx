@@ -2,10 +2,11 @@
 
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { DELIVERY_SLOTS, ZONES, ZONE_LABELS, type Zone } from '@kheddar/shared';
+import { DELIVERY_SLOTS, orderPlace } from '@kheddar/shared';
 import { api, ApiError, session } from '../../../lib/api';
-import { cartSubtotal, clearCart, fee, mad, pick, readCart, updateCartPrices, useCart, useZone, type OrderView } from '../../../lib/shop';
+import { DEFAULT_ZONE, cartSubtotal, clearCart, fee, mad, pick, readCart, updateCartPrices, useCart, usePlace, type OrderView } from '../../../lib/shop';
 import { getShop } from '../../../lib/shop-i18n';
+import { PlaceFields } from '../../../components/place';
 import { StoreLayout } from '../../../components/store';
 import { Button, ErrorText, Field } from '../../../components/ui';
 
@@ -16,7 +17,8 @@ export default function CheckoutPage({ params }: { params: Promise<{ locale: str
   const t = getShop(locale);
   const router = useRouter();
   const cart = useCart();
-  const [zone, setZone] = useZone();
+  const [place, setPlace] = usePlace();
+  const zone = place?.zone ?? DEFAULT_ZONE;
   const [phone, setPhone] = useState('');
   const [form, setForm] = useState({ customerName: '', addressLine: '', deliverySlot: DELIVERY_SLOTS[3] as string, note: '' });
   const [busy, setBusy] = useState(false);
@@ -35,10 +37,11 @@ export default function CheckoutPage({ params }: { params: Promise<{ locale: str
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!place) { setError(t.placeMissing); return; }
     setBusy(true); setError(null);
     try {
       localStorage.setItem(NAME_KEY, JSON.stringify({ customerName: form.customerName, addressLine: form.addressLine }));
-      const o = await api<OrderView>('/orders', { body: { ...form, note: form.note || undefined, zone, items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceCents: l.priceCents })) } });
+      const o = await api<OrderView>('/orders', { body: { ...form, note: form.note || undefined, ...orderPlace(place), items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceCents: l.priceCents })) } });
       clearCart();
       router.replace(`/${locale}/commandes/${o.id}?nouvelle=1`);
     } catch (err) {
@@ -62,12 +65,7 @@ export default function CheckoutPage({ params }: { params: Promise<{ locale: str
               <Field label={t.fullName} value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} required minLength={2} autoComplete="name" />
               <Field label={t.phone} value={phone} disabled dir="ltr" />
             </div>
-            <label className="block text-sm">
-              <span className="mb-1 block text-slate-700">{t.zone}</span>
-              <select value={zone} onChange={(e) => setZone(e.target.value as Zone)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">
-                {ZONES.map((z) => <option key={z} value={z}>{ZONE_LABELS[z][locale === 'ar' ? 'ar' : 'fr']}</option>)}
-              </select>
-            </label>
+            <PlaceFields locale={locale} place={place} onChange={setPlace} />
             <Field label={t.address} value={form.addressLine} onChange={(e) => setForm({ ...form, addressLine: e.target.value })} required minLength={5} autoComplete="street-address" />
           </section>
           <section className="rounded-3xl bg-white p-5 shadow-sm">

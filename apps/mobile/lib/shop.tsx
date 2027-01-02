@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ZONES, type Zone } from '@kheddar/shared';
+import { parsePlace, type DeliveryAddress, type Place, type Zone } from '@kheddar/shared';
 import { ApiError, api } from './api';
 import { confirm } from './confirm';
 import { useI18n, type Lang } from './i18n';
@@ -16,7 +16,7 @@ export type Product = {
 export type OrderView = {
   id: string; number: string; status: string; zone: Zone; deliverySlot: string | null; note: string | null; cancelReason: string | null;
   paymentStatus: string; subtotalCents: string; deliveryFeeCents: string; totalCents: string;
-  deliveryAddress: { line: string; zone: Zone }; createdAt: string; merchant: MerchantRef;
+  deliveryAddress: DeliveryAddress; createdAt: string; merchant: MerchantRef;
   courier: { id: string; user: { fullName: string | null; phone: string } } | null;
   items: { id: string; productId: string; nameSnapshot: string; unitPriceCents: string; quantity: number; product: { unit: string; emoji: string | null } }[];
   events: { fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[];
@@ -49,7 +49,8 @@ export function errorMessage(e: unknown, s: ShopDict) {
 export type CartLine = { productId: string; name: string; nameAr: string | null; unit: string; emoji: string | null; imageUrl: string | null; priceCents: number; quantity: number; unavailable?: boolean };
 export type Cart = { merchant: MerchantRef | null; lines: CartLine[] };
 const CART_KEY = 'kheddar.cart';
-const ZONE_KEY = 'kheddar.zone';
+const PLACE_KEY = 'kheddar.place';
+const DEFAULT_ZONE: Zone = 'RABAT';
 const MAX_QTY = 50;
 const empty: Cart = { merchant: null, lines: [] };
 
@@ -57,7 +58,9 @@ export const cartCount = (c: Cart) => c.lines.reduce((n, l) => n + l.quantity, 0
 export const cartSubtotal = (c: Cart) => c.lines.reduce((n, l) => n + (l.unavailable ? 0 : l.priceCents * l.quantity), 0);
 
 type Shop = {
-  ready: boolean; cart: Cart; zone: Zone; setZone: (z: Zone) => void;
+  ready: boolean; cart: Cart; zone: Zone;
+  /** Lieu de livraison ; null tant que le client n'a pas choisi. */
+  place: Place | null; setPlace: (p: Place) => void;
   add: (p: Product) => Promise<void>; setQty: (productId: string, qty: number) => void; clear: () => void;
   /** Relit prix et disponibilités ; renvoie true si quelque chose a changé. */
   refresh: () => Promise<boolean>;
@@ -68,7 +71,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const { s, lang } = useI18n();
   const [ready, setReady] = useState(false);
   const [cart, setCart] = useState<Cart>(empty);
-  const [zone, setZoneState] = useState<Zone>('RABAT');
+  const [place, setPlaceState] = useState<Place | null>(null);
   const ref = useRef<Cart>(empty); // toujours à jour, même entre deux appuis rapides
 
   const write = useCallback((c: Cart) => {
@@ -79,17 +82,17 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    Promise.all([AsyncStorage.getItem(CART_KEY), AsyncStorage.getItem(ZONE_KEY)])
+    Promise.all([AsyncStorage.getItem(CART_KEY), AsyncStorage.getItem(PLACE_KEY)])
       .then(([c, z]) => {
         const saved = c ? (JSON.parse(c) as Cart) : null;
         if (saved?.merchant && Array.isArray(saved.lines) && !ref.current.lines.length) write(saved);
-        if (z && (ZONES as readonly string[]).includes(z)) setZoneState(z as Zone);
+        setPlaceState((current) => current ?? parsePlace(z));
       })
       .catch(() => {})
       .finally(() => setReady(true));
   }, [write]);
 
-  const setZone = (z: Zone) => { setZoneState(z); AsyncStorage.setItem(ZONE_KEY, z).catch(() => {}); };
+  const setPlace = (p: Place) => { setPlaceState(p); AsyncStorage.setItem(PLACE_KEY, JSON.stringify(p)).catch(() => {}); };
 
   const setQty = useCallback((productId: string, qty: number) => {
     const c = ref.current;
@@ -133,7 +136,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [write]);
 
   const clear = useCallback(() => write(empty), [write]);
-  return <Ctx.Provider value={{ ready, cart, zone, setZone, add, setQty, clear, refresh }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ ready, cart, zone: place?.zone ?? DEFAULT_ZONE, place, setPlace, add, setQty, clear, refresh }}>{children}</Ctx.Provider>;
 }
 
 export const useShop = () => useContext(Ctx);

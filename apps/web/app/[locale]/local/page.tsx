@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, use, useCallback, useEffect, useState } from 'react';
-import { ZONE_LABELS } from '@kheddar/shared';
+import { ZONE_LABELS, mapsUrl, placeLabel } from '@kheddar/shared';
 import { api } from '../../../lib/api';
 import { mad, n, pick, type OrderView } from '../../../lib/shop';
 import { getShop } from '../../../lib/shop-i18n';
@@ -36,7 +36,7 @@ function Hub({ locale }: { locale: string }) {
   const row = (o: OrderView, actions?: React.ReactNode) => (
     <Card key={o.id} className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold" dir="ltr">{o.number}</span><OrderBadge status={o.status} locale={locale} /></div>
-      <div className="text-sm text-slate-600">{pick(locale, o.merchant.displayNameFr, o.merchant.displayNameAr)} → {o.customerName}, {o.deliveryAddress.line} ({ZONE_LABELS[o.zone][L]}) · <span dir="ltr">{o.deliverySlot}</span></div>
+      <div className="text-sm text-slate-600">{pick(locale, o.merchant.displayNameFr, o.merchant.displayNameAr)} → {o.customerName}, {o.deliveryAddress.line} ({placeLabel(o.deliveryAddress, L)}) · <span dir="ltr">{o.deliverySlot}</span>{o.deliveryAddress.location && <> · <a href={mapsUrl(o.deliveryAddress)} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline">{t.exactPosition}</a></>}</div>
       <div className="text-sm">{o.items.reduce((a, i) => a + i.quantity, 0)} {t.items} · <b dir="ltr">{mad(o.totalCents, locale)}</b> {o.courier && <>· 🛵 {o.courier.user.fullName}</>}</div>
       {actions}
     </Card>

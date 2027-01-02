@@ -6,7 +6,7 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-router", "expo-secure-store", ["expo-localization", { "supportsRTL": false }]],
+    "plugins": ["expo-router", "expo-secure-store", ["expo-localization", { "supportsRTL": false }], ["expo-location", { "locationWhenInUsePermission": "KHEddAR utilise votre position pour vous livrer au bon endroit." }]],
     "extra": { "apiUrl": "http://10.0.2.2:3001" },
     "android": { "package": "ma.kheddar.app" },
     "ios": { "bundleIdentifier": "ma.kheddar.app", "supportsTablet": true }

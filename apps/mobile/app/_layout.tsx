@@ -4,6 +4,7 @@ import { I18nManager, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { I18nProvider, useI18n } from '../lib/i18n';
 import { ShopProvider } from '../lib/shop';
+import { PlaceProvider } from '../components/place';
 
 // L'app gère elle-même le sens de lecture selon la langue choisie. Sans cela, un téléphone réglé
 // en arabe inverserait les écrans une seconde fois (app.json couvre les versions compilées, ceci Expo Go).
@@ -34,8 +35,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <I18nProvider>
         <ShopProvider>
-          <StatusBar style="light" />
-          <Nav />
+          <PlaceProvider>
+            <StatusBar style="light" />
+            <Nav />
+          </PlaceProvider>
         </ShopProvider>
       </I18nProvider>
     </SafeAreaProvider>

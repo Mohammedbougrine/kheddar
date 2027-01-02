@@ -1,14 +1,14 @@
 'use client';
 
 import { Suspense, use, useCallback, useEffect, useState } from 'react';
-import { ZONE_LABELS } from '@kheddar/shared';
+import { addressLabel, mapsUrl } from '@kheddar/shared';
 import { api } from '../../../lib/api';
 import { mad, n, type OrderView } from '../../../lib/shop';
 import { getShop } from '../../../lib/shop-i18n';
 import { Shell } from '../../../components/shell';
 import { Button, Card, ErrorText } from '../../../components/ui';
 import { OrderBadge } from '../../../components/store';
-import { IconBike } from '../../../components/icons';
+import { IconBike, IconPin } from '../../../components/icons';
 
 function Deliveries({ locale }: { locale: string }) {
   const t = getShop(locale);
@@ -26,14 +26,13 @@ function Deliveries({ locale }: { locale: string }) {
       <ErrorText error={error} />
       {list && !list.length && <Card>{t.noDeliveries}</Card>}
       {list?.map((o) => {
-        const address = `${o.deliveryAddress.line}, ${ZONE_LABELS[o.zone].fr}`;
         return (
           <Card key={o.id} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold" dir="ltr">{o.number}</span><OrderBadge status={o.status} locale={locale} /></div>
-            <div><div className="text-lg font-semibold">{o.customerName}</div><div className="text-slate-600">{o.deliveryAddress.line}, {ZONE_LABELS[o.zone][L]}</div><div className="text-sm text-slate-500" dir="ltr">{o.deliverySlot}</div>{o.note && <div className="mt-1 rounded bg-amber-50 p-2 text-sm">« {o.note} »</div>}</div>
+            <div><div className="text-lg font-semibold">{o.customerName}</div><div className="text-slate-600">{addressLabel(o.deliveryAddress, L)}</div>{o.deliveryAddress.location && <div className="flex items-center gap-1 text-sm font-semibold text-brand-700"><IconPin size={16} />{t.exactPosition} <span dir="ltr">(± {o.deliveryAddress.location.accuracy} m)</span></div>}<div className="text-sm text-slate-500" dir="ltr">{o.deliverySlot}</div>{o.note && <div className="mt-1 rounded bg-amber-50 p-2 text-sm">« {o.note} »</div>}</div>
             <div className="flex flex-wrap gap-2">
               <a href={`tel:${o.customerPhone}`} className="rounded-xl border border-brand-700/30 px-4 py-2 text-sm font-semibold text-brand-900">📞 {t.call}</a>
-              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} target="_blank" rel="noreferrer" className="rounded-xl border border-brand-700/30 px-4 py-2 text-sm font-semibold text-brand-900">🗺️ {t.map}</a>
+              <a href={mapsUrl(o.deliveryAddress)} target="_blank" rel="noreferrer" className="rounded-xl border border-brand-700/30 px-4 py-2 text-sm font-semibold text-brand-900">🗺️ {t.map}</a>
             </div>
             {o.status === 'OUT_FOR_DELIVERY' && (
               <>

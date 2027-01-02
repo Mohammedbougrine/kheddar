@@ -3,7 +3,8 @@ import { ScrollView } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { session, token } from '../../lib/api';
 import { useI18n, type Lang } from '../../lib/i18n';
-import { Card, Title, ZonePicker } from '../../components/shop';
+import { Card, Title } from '../../components/shop';
+import { PlaceBar } from '../../components/place';
 import { Button, Chips, T } from '../../components/ui';
 
 /** Compte : connexion, langue, ville, dossiers commerçant et livreur. */
@@ -30,7 +31,7 @@ export default function Account() {
         <Title>{s.language}</Title>
         <Chips value={lang} onChange={(l) => setLang(l as Lang)} options={[{ value: 'fr', label: 'Français' }, { value: 'ar', label: 'العربية' }]} />
         <Title>{s.deliverTo}</Title>
-        <ZonePicker />
+        <PlaceBar />
       </Card>
       <Card>
         <Title>{s.partnerTitle}</Title>

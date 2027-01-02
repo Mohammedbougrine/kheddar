@@ -171,13 +171,22 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     assert.ok(list.body.some((x: any) => x.id === p.body.id));
     assert.equal((await call('GET', '/categories')).status, 200);
 
-    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client E2E', deliverySlot: '18:00-21:00' };
+    const order = { zone: 'RABAT', addressLine: '12 rue des Oudayas, Rabat', customerName: 'Client E2E', deliverySlot: '18:00-21:00', quarter: 'RABAT_AGDAL', location: { lat: 33.9991, lng: -6.8532, accuracy: 12.4 } };
     // Règles : mono-commerçant, minimum de commande.
     assert.equal((await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 10 }, { productId: otherProduct.id, quantity: 1 }] }, cust)).body.code, 'MULTI_MERCHANT');
     assert.equal((await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 1 }] }, cust)).body.code, 'MIN_ORDER');
 
-    const o = await call('POST', '/orders', { ...order, items: [{ productId: p.body.id, quantity: 10 }] }, cust);
+    // Lieu : quartier de la bonne ville, position dans la zone livrée et assez précise.
+    const items = [{ productId: p.body.id, quantity: 10 }];
+    assert.equal((await call('POST', '/orders', { ...order, items, quarter: 'SALE_BETTANA' }, cust)).body.code, 'BAD_QUARTER');
+    assert.equal((await call('POST', '/orders', { ...order, items, location: { lat: 33.57, lng: -7.59, accuracy: 10 } }, cust)).body.code, 'OUT_OF_AREA');
+    assert.equal((await call('POST', '/orders', { ...order, items, location: { lat: 33.9991, lng: -6.8532, accuracy: 5000 } }, cust)).status, 400);
+
+    const o = await call('POST', '/orders', { ...order, items }, cust);
     assert.equal(o.status, 201, JSON.stringify(o.body));
+    const address = { line: order.addressLine, zone: 'RABAT', quarter: 'RABAT_AGDAL' };
+    const location = { lat: 33.9991, lng: -6.8532, accuracy: 12 };
+    assert.deepEqual(o.body.deliveryAddress, { ...address, location });
     assert.equal(o.body.subtotalCents, '8000');
     assert.equal(o.body.deliveryFeeCents, '1500');
     assert.equal(o.body.totalCents, '9500');
@@ -189,7 +198,11 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     for (const to of ['ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'IN_SHUTTLE']) {
       const r = await call('POST', `/merchant/orders/${id}/status`, { to }, mt);
       assert.equal(r.status, 201, `${to} ${JSON.stringify(r.body)}`);
+      assert.deepEqual(r.body.deliveryAddress, address);
     }
+    // Le commerçant voit l'adresse, jamais la position exacte du client.
+    assert.deepEqual((await call('GET', `/orders/${id}`, undefined, mt)).body.deliveryAddress, address);
+    assert.deepEqual((await call('GET', '/merchant/orders', undefined, mt)).body.find((x: any) => x.id === id).deliveryAddress, address);
     // Le client ne peut plus annuler.
     assert.equal((await call('POST', `/orders/${id}/cancel`, undefined, cust)).status, 409);
     // Le local reçoit puis confie à un livreur KHEddAR.
@@ -198,7 +211,7 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     assert.equal((await call('POST', `/hub/orders/${id}/assign`, { courierId: courier.id }, ht)).body.status, 'OUT_FOR_DELIVERY');
     // Le livreur encaisse.
     const mine = await call('GET', '/courier/deliveries', undefined, ct);
-    assert.ok(mine.body.some((x: any) => x.id === id));
+    assert.deepEqual(mine.body.find((x: any) => x.id === id).deliveryAddress.location, location);
     const d = await call('POST', `/courier/deliveries/${id}/delivered`, { collectedCents: 9500 }, ct);
     assert.equal(d.body.status, 'DELIVERED');
     assert.equal(d.body.paymentStatus, 'COLLECTED');

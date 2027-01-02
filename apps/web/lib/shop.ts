@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DELIVERY_FEE_CENTS, FREE_DELIVERY_FROM_CENTS, ZONES, type Zone } from '@kheddar/shared';
+import { DELIVERY_FEE_CENTS, FREE_DELIVERY_FROM_CENTS, parsePlace, type DeliveryAddress, type Place, type Zone } from '@kheddar/shared';
 
 export type Category = { id: string; slug: string; nameFr: string; nameAr: string; emoji: string | null; _count?: { products: number } };
 export type MerchantRef = { id: string; displayNameFr: string; displayNameAr: string | null; zone: Zone };
@@ -13,7 +13,7 @@ export type Product = {
 export type OrderView = {
   id: string; number: string; status: string; zone: Zone; customerName: string; customerPhone: string; deliverySlot: string | null; note: string | null;
   cancelReason: string | null; paymentStatus: string; collectedCents: string | null; subtotalCents: string; deliveryFeeCents: string; totalCents: string;
-  deliveryAddress: { line: string; zone: Zone }; createdAt: string; updatedAt: string; merchant: MerchantRef;
+  deliveryAddress: DeliveryAddress; createdAt: string; updatedAt: string; merchant: MerchantRef;
   courier: { id: string; user: { fullName: string | null; phone: string } } | null;
   items: { id: string; productId: string; nameSnapshot: string; unitPriceCents: string; quantity: number; product: { unit: string; emoji: string | null } }[];
   events: { fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[];
@@ -87,15 +87,33 @@ export function useCart(): Cart {
   return cart;
 }
 
-// ---------- Zone de livraison choisie ----------
-const ZONE_KEY = 'kheddar.zone';
-export function useZone(): [Zone, (z: Zone) => void] {
-  const [zone, setZone] = useState<Zone>('RABAT');
+// ---------- Lieu de livraison choisi (ville, quartier, position facultative) ----------
+const PLACE_KEY = 'kheddar.place';
+const PLACE_EVT = 'kheddar-place';
+const PLACE_OPEN_EVT = 'kheddar-place-open';
+export const readPlace = () => parsePlace(localStorage.getItem(PLACE_KEY));
+function savePlace(p: Place) {
+  localStorage.setItem(PLACE_KEY, JSON.stringify(p));
+  window.dispatchEvent(new Event(PLACE_EVT));
+}
+/** Lieu choisi, partagé par toute la page ; null tant que le client n'a pas répondu. */
+export function usePlace(): [Place | null, (p: Place) => void] {
+  const [place, setPlace] = useState<Place | null>(null);
   useEffect(() => {
-    const z = localStorage.getItem(ZONE_KEY) as Zone | null;
-    if (z && ZONES.includes(z)) setZone(z);
+    const sync = () => setPlace(readPlace());
+    sync();
+    window.addEventListener(PLACE_EVT, sync);
+    window.addEventListener('storage', sync);
+    return () => { window.removeEventListener(PLACE_EVT, sync); window.removeEventListener('storage', sync); };
   }, []);
-  return [zone, (z) => { localStorage.setItem(ZONE_KEY, z); setZone(z); window.dispatchEvent(new Event(EVT)); }];
+  return [place, savePlace];
+}
+export const DEFAULT_ZONE: Zone = 'RABAT';
+/** Ouvre la fenêtre « Où souhaitez-vous être livré ? » de la boutique. */
+export const openPlaceDialog = () => window.dispatchEvent(new Event(PLACE_OPEN_EVT));
+export function onPlaceDialog(open: () => void) {
+  window.addEventListener(PLACE_OPEN_EVT, open);
+  return () => window.removeEventListener(PLACE_OPEN_EVT, open);
 }
 export function fee(zone: Zone, subtotal: number) {
   return subtotal >= FREE_DELIVERY_FROM_CENTS ? 0 : DELIVERY_FEE_CENTS[zone];

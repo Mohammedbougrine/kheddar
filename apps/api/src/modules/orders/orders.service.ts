@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@kheddar/db';
-import { COD_MAX_CENTS, MIN_ORDER_CENTS, ORDER_TRANSITIONS, canTransition, deliveryFeeCents, type OrderStatus } from '@kheddar/shared';
+import { COD_MAX_CENTS, MIN_ORDER_CENTS, ORDER_TRANSITIONS, canTransition, deliveryFeeCents, isQuarterOf, nearestQuarter, type DeliveryAddress, type OrderStatus } from '@kheddar/shared';
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { isAdmin, type AuthUser } from '../../common/auth/auth.types';
@@ -20,6 +20,12 @@ const ORDER_VIEW = {
 /** Livreur de la flotte KHEddAR, actif, dont le compte n'est ni suspendu ni privé du rôle. */
 const ASSIGNABLE_COURIER = { fleet: 'KHEDDAR', active: true, user: { suspendedAt: null, roles: { has: 'COURIER' } } } satisfies Prisma.CourierWhereInput;
 
+/** Le commerçant ne livre pas le client : il ne reçoit pas sa position exacte. */
+function withoutLocation<T extends { deliveryAddress: unknown }>(o: T): T {
+  const { location: _, ...deliveryAddress } = o.deliveryAddress as DeliveryAddress;
+  return { ...o, deliveryAddress };
+}
+
 const isHub = (u: AuthUser) => u.roles.includes('HUB') || isAdmin(u);
 
 /**
@@ -31,6 +37,8 @@ export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(user: AuthUser, dto: CreateOrderDto) {
+    if (dto.quarter && !isQuarterOf(dto.zone, dto.quarter)) throw new BadRequestException({ code: 'BAD_QUARTER', message: 'Ce quartier n’est pas dans la ville choisie' });
+    if (dto.location && !nearestQuarter(dto.location)) throw new BadRequestException({ code: 'OUT_OF_AREA', message: 'Cette position est hors de notre zone de livraison' });
     const qty = new Map<string, number>();
     for (const l of dto.items) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.quantity);
     const products = await this.prisma.product.findMany({ where: { id: { in: [...qty.keys()] } } });
@@ -64,7 +72,11 @@ export class OrdersService {
         number, customerId: user.sub, merchantId: products[0].merchantId, zone: dto.zone,
         customerName: dto.customerName.trim(), customerPhone: user.phone, deliverySlot: dto.deliverySlot ?? null, note: dto.note?.trim() || null,
         subtotalCents: BigInt(subtotal), deliveryFeeCents: BigInt(fee), totalCents: BigInt(total),
-        deliveryAddress: { line: dto.addressLine.trim(), zone: dto.zone },
+        deliveryAddress: {
+          line: dto.addressLine.trim(), zone: dto.zone,
+          ...(dto.quarter ? { quarter: dto.quarter } : {}),
+          ...(dto.location ? { location: { lat: dto.location.lat, lng: dto.location.lng, accuracy: Math.round(dto.location.accuracy) } } : {}),
+        },
         items: { create: products.map((p) => ({ productId: p.id, nameSnapshot: p.nameFr, unitPriceCents: p.priceCents, quantity: qty.get(p.id)! })) },
         events: { create: { toStatus: 'PENDING', actorId: user.sub } },
       },
@@ -81,7 +93,8 @@ export class OrdersService {
     if (!o) throw new NotFoundException();
     const member = await this.prisma.merchantMember.findFirst({ where: { userId: user.sub, merchantId: o.merchantId } });
     if (o.customerId !== user.sub && !member && o.courier?.userId !== user.sub && !isHub(user)) throw new NotFoundException();
-    return o;
+    const delivers = o.customerId === user.sub || o.courier?.userId === user.sub || isHub(user);
+    return delivers ? o : withoutLocation(o);
   }
 
   /** Changement de statut atomique (verrou optimiste sur le statut courant) + journal. */
@@ -111,7 +124,8 @@ export class OrdersService {
 
   async merchantOrders(user: AuthUser, status?: OrderStatus) {
     const merchantId = await this.merchantId(user);
-    return this.prisma.order.findMany({ where: { merchantId, ...(status ? { status } : {}) }, select: ORDER_VIEW, orderBy: { createdAt: 'desc' }, take: 200 });
+    const orders = await this.prisma.order.findMany({ where: { merchantId, ...(status ? { status } : {}) }, select: ORDER_VIEW, orderBy: { createdAt: 'desc' }, take: 200 });
+    return orders.map(withoutLocation);
   }
 
   async merchantSummary(user: AuthUser) {
@@ -139,7 +153,7 @@ export class OrdersService {
     if (!o) throw new NotFoundException();
     const extra: Prisma.OrderUpdateManyMutationInput = {};
     if (to === 'REJECTED' || to === 'CANCELLED') Object.assign(extra, { cancelReason: note || (to === 'REJECTED' ? 'Refusée par le commerçant' : 'Annulée par le commerçant'), paymentStatus: 'VOIDED' });
-    return this.move(id, o.status as OrderStatus, to, user.sub, extra, note);
+    return withoutLocation(await this.move(id, o.status as OrderStatus, to, user.sub, extra, note));
   }
 
   // ---- Local de Témara ----

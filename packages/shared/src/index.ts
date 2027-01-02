@@ -12,3 +12,5 @@ export const RTL_LOCALES: Locale[] = ['ar'];
 
 export const ZONES = ['TEMARA', 'RABAT', 'SALE', 'KENITRA'] as const;
 export type Zone = (typeof ZONES)[number];
+
+export * from './places';
