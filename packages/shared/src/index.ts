@@ -2,6 +2,7 @@ export * from './statuses';
 export * from './money';
 export * from './commerce';
 export * from './photos';
+export * from './company';
 
 export const Role = { CUSTOMER: 'CUSTOMER', MERCHANT: 'MERCHANT', COURIER: 'COURIER', ADMIN: 'ADMIN', HUB: 'HUB' } as const;
 export type Role = (typeof Role)[keyof typeof Role];

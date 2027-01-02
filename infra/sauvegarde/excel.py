@@ -13,7 +13,7 @@ from xml.sax.saxutils import escape
 FEUILLES = {
     "User": "Comptes", "UserEvent": "Journal des comptes", "Order": "Commandes", "OrderItem": "Articles commandés",
     "OrderEvent": "Suivi des commandes", "Product": "Produits", "ProductPriceChange": "Historique des prix",
-    "Category": "Rayons", "Merchant": "Commerçants", "MerchantMember": "Gérants", "Store": "Boutiques",
+    "Category": "Rayons", "Company": "Entreprises clientes", "Merchant": "Commerçants", "MerchantMember": "Gérants", "Store": "Boutiques",
     "Courier": "Livreurs", "Address": "Adresses", "PartnerApplication": "Dossiers partenaires",
     "ApplicationDocument": "Pièces des dossiers", "ApplicationEvent": "Suivi des dossiers",
     "BackupEvent": "Journal des sauvegardes", "OutboxEvent": "Messages techniques",

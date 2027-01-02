@@ -7,8 +7,9 @@ import { getDict, type Dict } from '../app/dictionaries';
 import { getPriceDict } from '../lib/price-i18n';
 import { getBackupsDict } from '../lib/backups-i18n';
 import { getProductsDict } from '../lib/products-i18n';
+import { getCompaniesDict } from '../lib/companies-i18n';
 import { Shell, type NavItem } from './shell';
-import { IconBag, IconBike, IconBox, IconChart, IconDashboard, IconDatabase, IconFolder, IconStore, IconTag, IconUser } from './icons';
+import { IconBag, IconBike, IconBox, IconBuilding, IconChart, IconDashboard, IconDatabase, IconFolder, IconStore, IconTag, IconUser } from './icons';
 import { Button, Card, ErrorText, Field } from './ui';
 
 /** Porte 2FA : configuration la première fois, puis code à chaque session. */
@@ -63,7 +64,7 @@ function MfaGate({ t, onDone }: { t: Dict; onDone: () => void }) {
   );
 }
 
-export type AdminSection = 'applications' | 'users' | 'products' | 'prices' | 'backups';
+export type AdminSection = 'applications' | 'users' | 'companies' | 'products' | 'prices' | 'backups';
 
 function adminNav(locale: string, active: AdminSection): NavItem[] {
   const t = getDict(locale);
@@ -71,6 +72,7 @@ function adminNav(locale: string, active: AdminSection): NavItem[] {
     { label: t.dashboard, icon: <IconDashboard />, soon: true },
     { label: t.applications, icon: <IconFolder />, href: `/${locale}/admin`, active: active === 'applications' },
     { label: t.users, icon: <IconUser />, href: `/${locale}/admin/utilisateurs`, active: active === 'users' },
+    { label: getCompaniesDict(locale).title, icon: <IconBuilding />, href: `/${locale}/admin/entreprises`, active: active === 'companies' },
     { label: getProductsDict(locale).title, icon: <IconBox />, href: `/${locale}/admin/produits`, active: active === 'products' },
     { label: getPriceDict(locale).title, icon: <IconTag />, href: `/${locale}/admin/prix`, active: active === 'prices' },
     { label: t.merchants, icon: <IconStore />, soon: true },

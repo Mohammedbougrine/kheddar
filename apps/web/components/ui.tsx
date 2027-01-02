@@ -34,6 +34,8 @@ const STATUS_COLORS: Record<string, string> = {
   REJECTED: 'bg-red-100 text-red-800',
   SUSPENDED: 'bg-red-100 text-red-800',
   CLOSED: 'bg-slate-100 text-slate-500',
+  PENDING: 'bg-amber-100 text-amber-800',
+  VERIFIED: 'bg-brand-100 text-brand-800',
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {

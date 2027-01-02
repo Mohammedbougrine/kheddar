@@ -400,4 +400,57 @@ describe('API e2e', { skip: !enabled && 'DATABASE_URL absent' }, () => {
     const results = await Promise.all([call('POST', `/admin/users/${b.id}/roles`, revoke, ta), call('POST', `/admin/users/${a.id}/roles`, revoke, tb)]);
     assert.deepEqual(results.map((r) => r.status).sort(), [200, 403]);
   });
+
+  test('compte entreprise : inscription, vérification, correction, modification', async () => {
+    const prisma = app.get(PrismaService);
+    const [phone, otherPhone, adminPhone] = [rnd(), rnd(), rnd()];
+    const [buyer, other] = [await login(phone), await login(otherPhone)];
+    const admin = await prisma.user.create({ data: { phone: adminPhone, roles: ['ADMIN'], totpEnabledAt: new Date() } });
+    const adminToken = await app.get(AuthService).sign(admin, true);
+    // ICE aléatoire dont la clé est juste, pour pouvoir relancer le test sur la même base.
+    const root = String(randomInt(1e8, 1e9)) + '0000';
+    const ice = root + String((97 - Number((BigInt(root) * 100n) % 97n)) % 97).padStart(2, '0');
+    const form = { legalName: ' Café Atlas SARL ', ice: `${ice.slice(0, 9)} ${ice.slice(9, 13)}-${ice.slice(13)}`, headOffice: '12 avenue Mohammed V', city: 'Rabat', contactName: 'Nadia', tradeRegister: '', taxId: ' 4512 ', email: '' };
+    const put = (body: object, t = buyer) => call('PUT', '/companies/mine', body, t);
+
+    assert.equal((await call('GET', '/companies/mine')).status, 401);
+    assert.deepEqual((await call('GET', '/companies/mine', undefined, buyer)).body, { company: null });
+    for (const bad of [{ ice: '123' }, { ice: undefined }, { legalName: '  ' }, { headOffice: '' }, { email: 'x' }, { status: 'VERIFIED' }]) {
+      assert.equal((await put({ ...form, ...bad })).status, 400, JSON.stringify(bad));
+    }
+    const created = await put(form);
+    assert.equal(created.status, 200, JSON.stringify(created.body));
+    const c = created.body.company;
+    assert.deepEqual([c.legalName, c.ice, c.tradeRegister, c.taxId, c.email, c.status], ['Café Atlas SARL', ice, null, '4512', null, 'PENDING']);
+    // Chacun ne voit que la sienne ; le back-office est réservé à l'administrateur validé par TOTP.
+    assert.equal((await call('GET', '/companies/mine', undefined, other)).body.company, null);
+    assert.equal((await call('GET', '/admin/companies', undefined, buyer)).status, 403);
+    assert.equal((await call('GET', '/admin/companies', undefined, await app.get(AuthService).sign(admin))).body.code, 'MFA_REQUIRED');
+
+    const list = async (qs: string) => (await call('GET', `/admin/companies?${qs}`, undefined, adminToken)).body;
+    const found = await list(`status=PENDING&q=${encodeURIComponent(form.ice)}`);
+    assert.deepEqual(found.items.map((x: any) => [x.id, x.iceKeyOk, x.sameIceCount, x.user.phone]), [[c.id, true, 0, phone]]);
+    assert.ok(found.counts.PENDING >= 1);
+    assert.equal((await list(`q=${encodeURIComponent(phone)}`)).total, 1);
+
+    const review = (body: object, t = adminToken) => call('POST', `/admin/companies/${c.id}/review`, body, t);
+    assert.equal((await review({ status: 'VERIFIED', updatedAt: c.updatedAt }, buyer)).status, 403);
+    assert.equal((await review({ status: 'NEEDS_CORRECTION', updatedAt: c.updatedAt })).status, 400);
+    const asked = await review({ status: 'NEEDS_CORRECTION', updatedAt: c.updatedAt, note: 'Siège incomplet' });
+    assert.equal(asked.status, 200, JSON.stringify(asked.body));
+    assert.equal((await call('GET', '/companies/mine', undefined, buyer)).body.company.reviewNote, 'Siège incomplet');
+    // Le client corrige : l'ancienne fiche affichée au back-office ne peut plus être validée.
+    const fixed = (await put({ ...form, headOffice: '12 avenue Mohammed V, Hassan' })).body.company;
+    assert.deepEqual([fixed.id, fixed.status, fixed.reviewNote], [c.id, 'PENDING', null]);
+    assert.equal((await review({ status: 'VERIFIED', updatedAt: asked.body.updatedAt })).body.code, 'STALE');
+    assert.equal((await review({ status: 'VERIFIED', updatedAt: fixed.updatedAt })).body.status, 'VERIFIED');
+
+    // Même ICE sur un autre compte : accepté, mais signalé.
+    await put({ ...form, legalName: 'Autre' }, other);
+    assert.deepEqual((await list(`q=${ice}`)).items.map((x: any) => x.sameIceCount), [1, 1]);
+
+    const user = (await call('GET', `/admin/users/${(await prisma.user.findUniqueOrThrow({ where: { phone } })).id}`, undefined, adminToken)).body;
+    assert.equal(user.company.ice, ice);
+    assert.deepEqual(user.events.map((e: any) => e.action), ['COMPANY_VERIFIED', 'COMPANY_SUBMITTED', 'COMPANY_CORRECTION', 'COMPANY_SUBMITTED']);
+  });
 });

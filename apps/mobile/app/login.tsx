@@ -38,6 +38,7 @@ export default function Login() {
               const r = await api<{ accessToken: string }>('/auth/otp/verify', { body: { phone, code } });
               await token.set(r.accessToken);
               if (next === 'checkout') router.replace('/commande');
+              else if (next === 'company') router.replace('/entreprise');
               else if (next === 'MERCHANT' || next === 'COURIER') router.replace({ pathname: '/partner', params: { kind: next } });
               else router.dismissTo(next === 'account' ? '/compte' : '/commandes');
             })} />

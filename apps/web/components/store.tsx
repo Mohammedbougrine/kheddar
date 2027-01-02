@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
-import { ZONES, ZONE_LABELS, ORDER_TRACKING_STEPS, type Zone } from '@kheddar/shared';
+import { companyText, ZONES, ZONE_LABELS, ORDER_TRACKING_STEPS, type Zone } from '@kheddar/shared';
 import { api, session } from '../lib/api';
 import { addToCart, cartCount, cartSubtotal, discount, mad, pick, setQty, useCart, useZone, type Category, type OrderView, type Product } from '../lib/shop';
 import { getShop, ORDER_STATUS } from '../lib/shop-i18n';
@@ -106,6 +106,7 @@ function Footer({ locale }: { locale: string }) {
           <ul className="space-y-1">
             <li>{t.perkCod}</li>
             <li>{t.perkFree}</li>
+            <li><Link className="hover:text-accent-500" href={`/${locale}/entreprise`}>{companyText(locale).title}</Link></li>
             <li><Link className="hover:text-accent-500" href={`/${locale}/partner?kind=MERCHANT`}>{t.becomeMerchant}</Link></li>
             <li><Link className="hover:text-accent-500" href={`/${locale}/partner?kind=COURIER`}>{t.becomeCourier}</Link></li>
           </ul>

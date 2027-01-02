@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OtpService } from '../src/modules/auth/otp.service';
+import { iceKeyOk, isIce, normalizeIce } from '@kheddar/shared';
 import { missingFields } from '../src/modules/partners/partner-rules';
 
 test('normalisation des numéros marocains', () => {
@@ -50,4 +51,11 @@ test('code OTP renvoyé seulement en version de test', () => {
   assert.equal(OtpService.echoEnabled({ OTP_DEV_ECHO: 'true', APP_ENV: 'staging', NODE_ENV: 'production' }), true); // Vercel
   assert.equal(OtpService.echoEnabled({ OTP_DEV_ECHO: 'true', SMS_PROVIDER: 'orange' }), false);
   assert.equal(OtpService.echoEnabled({}), false);
+});
+
+test('ICE : 15 chiffres et clé de contrôle', () => {
+  assert.equal(normalizeIce('00 21 36 09 30 00 040'), '002136093000040');
+  assert.ok(iceKeyOk('002136093000040') && iceKeyOk('001561191000066'));
+  assert.equal(iceKeyOk('001561191000065'), false);
+  assert.equal(isIce('00213609300004'), false);
 });
