@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ORDER_TRACKING_STEPS, ZONE_LABELS } from '@kheddar/shared';
+import { ORDER_TRACKING_STEPS, addressLabel } from '@kheddar/shared';
 import { ApiError, api, token } from '../../lib/api';
 import { confirm } from '../../lib/confirm';
 import { useI18n } from '../../lib/i18n';
@@ -131,7 +131,8 @@ export default function OrderPage() {
       </Card>
       <Card>
         {info(s.soldBy, pick(lang, o.merchant.displayNameFr, o.merchant.displayNameAr))}
-        {info(s.address, `${o.deliveryAddress.line}, ${ZONE_LABELS[o.zone][lang]}`)}
+        {info(s.address, addressLabel(o.deliveryAddress, lang))}
+        {o.deliveryAddress.location && <T style={{ color: colors.primary, fontSize: 14 }}>{s.positionSaved}</T>}
         {o.deliverySlot && info(s.slot, `\u200e${o.deliverySlot}`)}
         {o.note && info(s.note, o.note)}
       </Card>

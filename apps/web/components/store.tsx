@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
-import { ZONES, ZONE_LABELS, ORDER_TRACKING_STEPS, type Zone } from '@kheddar/shared';
+import { ZONES, ZONE_LABELS, placeLabel, ORDER_TRACKING_STEPS, type Zone } from '@kheddar/shared';
 import { api, session } from '../lib/api';
-import { addToCart, cartCount, cartSubtotal, discount, mad, pick, setQty, useCart, useZone, type Category, type OrderView, type Product } from '../lib/shop';
+import { addToCart, cartCount, cartSubtotal, discount, mad, openPlaceDialog, pick, setQty, useCart, usePlace, type Category, type OrderView, type Product } from '../lib/shop';
 import { getShop, ORDER_STATUS } from '../lib/shop-i18n';
 import { Logo } from './logo';
-import { IconCart, IconCheck, IconClock, IconMinus, IconPlus, IconSearch, IconTruck, IconUser, IconCash, IconStore } from './icons';
+import { PlaceDialog } from './place';
+import { IconCart, IconCheck, IconClock, IconMinus, IconPin, IconPlus, IconSearch, IconTruck, IconUser, IconCash, IconStore } from './icons';
 
 /** Rayons, chargés une fois par page. */
 export function useCategories() {
@@ -23,7 +24,7 @@ function Header({ locale }: { locale: string }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const cart = useCart();
-  const [zone, setZone] = useZone();
+  const [place] = usePlace();
   const [q, setQ] = useState(params.get('q') ?? '');
   const [logged, setLogged] = useState(false);
   const cats = useCategories();
@@ -46,12 +47,9 @@ function Header({ locale }: { locale: string }) {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.search} aria-label={t.searchBtn} className="min-h-11 w-full min-w-0 rounded-s-xl border-0 bg-white px-4 text-sm text-slate-900 outline-none" />
             <button aria-label={t.searchBtn} className="rounded-e-xl bg-accent-500 px-4 text-brand-950 hover:bg-accent-400"><IconSearch /></button>
           </form>
-          <label className="hidden items-center gap-1 text-xs lg:flex">
-            <span className="text-white/70">{t.deliverTo}</span>
-            <select value={zone} onChange={(e) => setZone(e.target.value as Zone)} className="rounded-lg bg-brand-800 px-2 py-1.5 text-sm font-semibold text-white outline-none">
-              {ZONES.map((z) => <option key={z} value={z}>{ZONE_LABELS[z][locale === 'ar' ? 'ar' : 'fr']}</option>)}
-            </select>
-          </label>
+          <button type="button" onClick={openPlaceDialog} data-testid="place-button" className="order-last flex w-full items-center gap-2 rounded-xl bg-brand-800 px-3 py-2 text-start text-sm hover:bg-brand-700 sm:order-none sm:w-auto sm:max-w-52">
+            <IconPin /><span className="min-w-0 truncate"><span className="text-white/70 sm:block sm:text-xs">{t.deliverTo} </span><span className="font-semibold">{place ? placeLabel(place, locale === 'ar' ? 'ar' : 'fr') : t.selectQuarter}</span></span>
+          </button>
           <Link href={logged ? `/${locale}/commandes` : `/${locale}/login?next=/${locale}/commandes`} className="ms-auto flex items-center gap-1.5 rounded-xl px-2 py-2 text-sm hover:bg-white/10 sm:ms-0">
             <IconUser /><span className="hidden md:inline">{logged ? t.myOrders : t.login}</span>
           </Link>
@@ -121,6 +119,7 @@ export function StoreLayout({ locale, children }: { locale: string; children: Re
   return (
     <div className="flex min-h-screen flex-col bg-brand-50/60">
       <Suspense><Header locale={locale} /></Suspense>
+      <PlaceDialog locale={locale} />
       <main className="flex-1">{children}</main>
       <Footer locale={locale} />
     </div>

@@ -3,7 +3,7 @@
 import { Suspense, use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ZONE_LABELS } from '@kheddar/shared';
+import { addressLabel } from '@kheddar/shared';
 import { api } from '../../../../lib/api';
 import { mad, pick, type OrderView } from '../../../../lib/shop';
 import { getShop, PAYMENT_STATUS } from '../../../../lib/shop-i18n';
@@ -51,7 +51,7 @@ function Detail({ locale, id }: { locale: string; id: string }) {
         </div>
         <aside className="h-fit space-y-4 rounded-3xl bg-white p-5 text-sm shadow-sm">
           <div><div className="text-slate-500">{t.soldBy}</div><div className="font-semibold">{pick(locale, o.merchant.displayNameFr, o.merchant.displayNameAr)}</div></div>
-          <div><div className="text-slate-500">{t.address}</div><div className="font-semibold">{o.deliveryAddress.line}, {ZONE_LABELS[o.zone][L]}</div></div>
+          <div><div className="text-slate-500">{t.address}</div><div className="font-semibold">{addressLabel(o.deliveryAddress, L)}</div>{o.deliveryAddress.location && <div className="mt-1 text-brand-700">{t.positionSaved}</div>}</div>
           {o.deliverySlot && <div><div className="text-slate-500">{t.slot}</div><div className="font-semibold" dir="ltr">{o.deliverySlot}</div></div>}
           <dl className="space-y-1 border-t pt-3">
             <div className="flex justify-between"><dt>{t.subtotal}</dt><dd dir="ltr">{mad(o.subtotalCents, locale)}</dd></div>

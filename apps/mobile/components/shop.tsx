@@ -3,12 +3,12 @@ import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, Vi
 import { useRouter } from 'expo-router';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CATEGORY_PHOTOS, FREE_DELIVERY_FROM_CENTS, ZONES, ZONE_LABELS, deliveryFeeCents, photo, type Zone } from '@kheddar/shared';
+import { CATEGORY_PHOTOS, FREE_DELIVERY_FROM_CENTS, deliveryFeeCents, photo } from '@kheddar/shared';
 import { useI18n } from '../lib/i18n';
 import { ORDER_STATUS } from '../lib/shop-i18n';
 import { cartSubtotal, discount, errorMessage, mad, pick, useShop, type Category, type Product } from '../lib/shop';
 import { Icon } from './icons';
-import { Button, Chips, Row, T, colors } from './ui';
+import { Button, Row, T, colors } from './ui';
 
 const GAP = 12;
 const PAD = 16;
@@ -161,12 +161,6 @@ export function ProductList({ products, loading, error, onReload, header }: { pr
       refreshControl={<RefreshControl refreshing={loading && !!products} onRefresh={onReload} tintColor={colors.primary} />}
     />
   );
-}
-
-export function ZonePicker() {
-  const { lang } = useI18n();
-  const { zone, setZone } = useShop();
-  return <Chips value={zone} onChange={(z) => setZone(z as Zone)} options={ZONES.map((z) => ({ value: z, label: ZONE_LABELS[z][lang] }))} />;
 }
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {

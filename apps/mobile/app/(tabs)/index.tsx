@@ -7,7 +7,8 @@ import { pick, type Category, type MerchantRef, type Product } from '../../lib/s
 import { useLoad } from '../../lib/use-load';
 import { Icon } from '../../components/icons';
 import { Logo } from '../../components/logo';
-import { Card, CategoryTile, ErrorBox, Loading, ProductWrap, Title, ZonePicker, useGrid } from '../../components/shop';
+import { Card, CategoryTile, ErrorBox, Loading, ProductWrap, Title, useGrid } from '../../components/shop';
+import { PlaceBar, useAskPlaceOnce } from '../../components/place';
 import { Row, T, colors } from '../../components/ui';
 
 const HERO_PHOTO = '1635774855717-0aec182f92cc'; // panier de légumes
@@ -16,6 +17,7 @@ export default function Home() {
   const { cardWidth } = useGrid();
   const { s, lang, setLang } = useI18n();
   const router = useRouter();
+  useAskPlaceOnce();
   const cats = useLoad<Category[]>('/categories');
   const featured = useLoad<Product[]>('/products?featured=true&take=6');
   const promos = useLoad<Product[]>('/products?promo=true&take=6');
@@ -52,7 +54,7 @@ export default function Home() {
 
         <View style={{ gap: 8 }}>
           <T style={{ fontWeight: '600' }}>{s.deliverTo}</T>
-          <ZonePicker />
+          <PlaceBar />
         </View>
 
         {failed ? <ErrorBox error={failed} onRetry={reload} /> : null}

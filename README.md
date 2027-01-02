@@ -54,6 +54,10 @@ Le commerçant modifie ses prix dans `/marchand?tab=prices` (un par un ou en pou
 
 Le commerçant gère les siens dans `/marchand?tab=products` ; KHEddAR gère ceux de tous les commerçants dans `/admin/produits` (2FA). API : `POST /v1/admin/products`, `PATCH /v1/admin/products/:id` (envoyer seulement les champs modifiés ; `note` obligatoire si le prix change). Un produit indisponible disparaît des rayons, de la recherche et de la boutique ; sa fiche reste lisible mais n'est plus commandable, et l'API refuse la commande (`PRODUCT_UNAVAILABLE`). Il n'y a pas de suppression : les commandes passées y font référence. Le seed ne remplit que les boutiques de démonstration vides.
 
+## Lieu de livraison
+
+Le client choisit son quartier ou partage sa position (fenêtre « Où souhaitez-vous être livré ? », site et app). Quartiers et règles : `packages/shared/src/places.ts`. `POST /v1/orders` accepte `quarter` et `location {lat, lng, accuracy}`, facultatifs, enregistrés dans `Order.deliveryAddress`. La position n'est gardée que si elle est précise à 200 m près et dans la zone livrée (5 km autour d'un repère de quartier). Elle est montrée au client, au local et au livreur, jamais au commerçant.
+
 ## Gestion des utilisateurs
 
 Back-office `/fr/admin/utilisateurs`, API `/v1/admin/users` (ADMIN + TOTP) : recherche (téléphone, nom, boutique), filtres par rôle et par état, `POST …/:id/roles {role, granted}`, `POST …/:id/suspend {reason}`, `POST …/:id/reactivate`. Chaque changement est écrit dans `UserEvent`.

@@ -3,18 +3,19 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DELIVERY_SLOTS } from '@kheddar/shared';
+import { DELIVERY_SLOTS, orderPlace } from '@kheddar/shared';
 import { ApiError, api, session, token } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { errorMessage, mad, pick, useShop, type OrderView } from '../lib/shop';
-import { Card, CartTotals, Title, ZonePicker } from '../components/shop';
+import { Card, CartTotals, Title } from '../components/shop';
+import { PlaceBar } from '../components/place';
 import { Button, Chips, ErrorText, Field, Row, T, colors } from '../components/ui';
 
 const CUSTOMER_KEY = 'kheddar.customer';
 
 export default function Checkout() {
   const { s, lang } = useI18n();
-  const { ready, cart, zone, clear, refresh } = useShop();
+  const { ready, cart, place, clear, refresh } = useShop();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState('');
@@ -30,7 +31,7 @@ export default function Checkout() {
   useEffect(() => { if (ready && !cart.lines.length && !sending.current) router.dismissTo('/panier'); }, [ready, cart.lines.length, router]);
 
   async function submit() {
-    if (sending.current) return; // double appui
+    if (sending.current || !place) return; // double appui
     sending.current = true;
     setBusy(true);
     setError(null);
@@ -42,7 +43,7 @@ export default function Checkout() {
       posting = true;
       const { customerName, addressLine, deliverySlot, note } = form;
       const o = await api<OrderView>('/orders', { body: {
-        customerName: customerName.trim(), addressLine: addressLine.trim(), deliverySlot, note: note.trim() || undefined, zone,
+        customerName: customerName.trim(), addressLine: addressLine.trim(), deliverySlot, note: note.trim() || undefined, ...orderPlace(place),
         items: cart.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceCents: l.priceCents })),
       } });
       placed = true;
@@ -62,7 +63,7 @@ export default function Checkout() {
     }
   }
 
-  const valid = form.customerName.trim().length >= 2 && form.addressLine.trim().length >= 5 && cart.lines.length > 0 && !cart.lines.some((l) => l.unavailable);
+  const valid = !!place && form.customerName.trim().length >= 2 && form.addressLine.trim().length >= 5 && cart.lines.length > 0 && !cart.lines.some((l) => l.unavailable);
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 16 + insets.bottom, gap: 14 }} keyboardShouldPersistTaps="handled">
@@ -70,7 +71,7 @@ export default function Checkout() {
           <Title>{s.yourDetails}</Title>
           <Field label={s.fullName} value={form.customerName} onChangeText={(customerName) => setForm({ ...form, customerName })} maxLength={80} autoComplete="name" textContentType="name" />
           <Field label={s.phone} value={phone} editable={false} />
-          <View style={{ gap: 6 }}><T muted style={{ fontSize: 14 }}>{s.city}</T><ZonePicker /></View>
+          <View style={{ gap: 6 }}><T muted style={{ fontSize: 14 }}>{s.deliverTo}</T><PlaceBar /></View>
           <Field label={s.address} value={form.addressLine} onChangeText={(addressLine) => setForm({ ...form, addressLine })} maxLength={300} autoComplete="street-address" textContentType="fullStreetAddress" />
         </Card>
         <Card>

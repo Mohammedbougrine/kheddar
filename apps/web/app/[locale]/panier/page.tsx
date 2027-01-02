@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { use } from 'react';
-import { FREE_DELIVERY_FROM_CENTS, MIN_ORDER_CENTS, ZONES, ZONE_LABELS, type Zone } from '@kheddar/shared';
-import { cartSubtotal, fee, mad, pick, setQty, useCart, useZone } from '../../../lib/shop';
+import { FREE_DELIVERY_FROM_CENTS, MIN_ORDER_CENTS, placeLabel } from '@kheddar/shared';
+import { DEFAULT_ZONE, cartSubtotal, fee, mad, openPlaceDialog, pick, setQty, useCart, usePlace } from '../../../lib/shop';
 import { getShop } from '../../../lib/shop-i18n';
 import { QtyStepper, StoreLayout } from '../../../components/store';
 import { IconTrash } from '../../../components/icons';
@@ -12,7 +12,8 @@ export default function CartPage({ params }: { params: Promise<{ locale: string 
   const { locale } = use(params);
   const t = getShop(locale);
   const cart = useCart();
-  const [zone, setZone] = useZone();
+  const [place] = usePlace();
+  const zone = place?.zone ?? DEFAULT_ZONE;
   const sub = cartSubtotal(cart);
   const delivery = fee(zone, sub);
   const left = FREE_DELIVERY_FROM_CENTS - sub;
@@ -46,12 +47,10 @@ export default function CartPage({ params }: { params: Promise<{ locale: string 
               </ul>
             </div>
             <aside className="h-fit space-y-4 rounded-3xl bg-white p-5 shadow-sm lg:sticky lg:top-40">
-              <label className="block text-sm">
-                <span className="mb-1 block text-slate-600">{t.deliverTo}</span>
-                <select value={zone} onChange={(e) => setZone(e.target.value as Zone)} className="min-h-11 w-full rounded-xl border border-slate-300 px-3">
-                  {ZONES.map((z) => <option key={z} value={z}>{ZONE_LABELS[z][locale === 'ar' ? 'ar' : 'fr']}</option>)}
-                </select>
-              </label>
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <div><div className="text-slate-600">{t.deliverTo}</div><div className="font-semibold text-brand-950">{placeLabel(place ?? { zone }, locale === 'ar' ? 'ar' : 'fr')}</div></div>
+                <button type="button" onClick={openPlaceDialog} className="font-semibold text-brand-700 hover:underline">{t.change}</button>
+              </div>
               <div className="rounded-xl bg-brand-50 p-3 text-sm">
                 <div className="mb-2 h-2 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full bg-brand-700" style={{ width: `${Math.min(100, (sub / FREE_DELIVERY_FROM_CENTS) * 100)}%` }} /></div>
                 {left > 0 ? t.freeIn(mad(left, locale)) : t.freeReached}
